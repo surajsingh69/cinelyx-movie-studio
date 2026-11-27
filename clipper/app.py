@@ -41,6 +41,11 @@ os.environ["HF_HOME"] = str(CACHE_DIR / "huggingface")
 os.environ["HUGGINGFACE_HUB_CACHE"] = str(CACHE_DIR / "huggingface")
 os.environ["TORCH_HOME"] = str(CACHE_DIR / "torch")
 
+# Ensure Deno (required by yt-dlp for YouTube JS extraction) is on PATH
+_deno_bin = Path.home() / ".deno" / "bin"
+if _deno_bin.exists() and str(_deno_bin) not in os.environ.get("PATH", ""):
+    os.environ["PATH"] = f"{_deno_bin}{os.pathsep}{os.environ.get('PATH', '')}"
+
 TMDB_API_KEY = "b0ec6ac35b46511436878a68e2ac206c"
 
 app = FastAPI(title="Cinelyx Local Viral Clipper")
@@ -572,7 +577,12 @@ def inspect_url_sync(job_id: str, url: str, target_duration: int):
         job["progress"] = 25
         job["message"] = "Reading video metadata (no full download)..."
 
-        ydl_opts = {"quiet": True, "no_warnings": True, "noplaylist": True}
+        ydl_opts = {
+            "quiet": True,
+            "no_warnings": True,
+            "noplaylist": True,
+            "cachedir": str(CACHE_DIR / "yt-dlp"),
+        }
         with yt_dlp.YoutubeDL(ydl_opts) as ydl:
             info = ydl.extract_info(url, download=False)
 
@@ -653,6 +663,7 @@ def download_range_slice_sync(url: str, start: float, end: float, out_prefix: Pa
         "noplaylist": True,
         "quiet": True,
         "no_warnings": True,
+        "cachedir": str(CACHE_DIR / "yt-dlp"),
     }
     with yt_dlp.YoutubeDL(opts) as ydl:
         ydl.download([url])
@@ -689,6 +700,7 @@ def download_from_url_sync(job_id: str, url: str, target_duration: int):
             "noplaylist": True,
             "quiet": True,
             "no_warnings": True,
+            "cachedir": str(CACHE_DIR / "yt-dlp"),
             "progress_hooks": [progress_hook],
         }
 
