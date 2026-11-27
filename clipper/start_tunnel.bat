@@ -21,6 +21,6 @@ echo Look for the public link ending with .trycloudflare.com below!
 echo (Keep this window open while using the studio remotely)
 echo.
 
-"%CF_EXE%" tunnel --url http://127.0.0.1:8000
+"%CF_EXE%" tunnel --protocol http2 --url http://127.0.0.1:8000
 
 pause
