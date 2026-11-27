@@ -428,7 +428,17 @@
           <div>
             <label class="block text-xs font-semibold text-gray-400 mb-1">Or Enter Exact File Path on D: Drive</label>
             <input id="customFilePath" type="text" placeholder="D:\faceless\movies\clipper\downloads\3286e56cdf.mp4"
+              onchange="if(this.value.trim()) onLocalMovieSelected(this.value.trim())"
               class="w-full bg-[#0f1014] border border-gray-700 rounded-lg px-3 py-2 text-xs text-white focus:border-neon outline-none" />
+          </div>
+          <div id="localAudioTrackBox" class="bg-[#15171e] border border-gray-800 rounded-xl p-2.5 space-y-1.5">
+            <label class="block text-xs font-semibold text-gray-300 flex items-center justify-between">
+              <span><i class="fas fa-volume-high text-neon mr-1"></i> Audio Language / Track</span>
+              <span id="audioTrackLoading" class="text-[10px] text-neon hidden"><i class="fas fa-spinner fa-spin mr-1"></i> Probing audio tracks...</span>
+            </label>
+            <select id="localAudioTrackSelect" onchange="onLocalAudioTrackChanged()" class="w-full bg-[#0f1014] border border-gray-700 rounded-lg px-3 py-2 text-xs text-white focus:border-neon outline-none">
+              <option value="0">Track 1: Default Audio</option>
+            </select>
           </div>
         </div>
 
@@ -445,8 +455,31 @@
             </div>
             <div id="liveTmdbResults" class="mt-2 max-h-36 overflow-y-auto space-y-1.5 hidden bg-[#0f1014] border border-gray-800 rounded-xl p-2 text-xs"></div>
           </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-xs font-semibold text-gray-400 mb-1">Choose Stream Language</label>
+              <select id="liveStreamLangSelect" onchange="onStreamLangChanged()" class="w-full bg-[#0f1014] border border-gray-700 rounded-lg px-3 py-2 text-xs text-white focus:border-neon outline-none">
+                <option value="Default">Default / Original Audio</option>
+                <option value="Hindi Dubbed">Hindi Dubbed (हिंदी)</option>
+                <option value="Dual Audio">Dual Audio (Hindi + English)</option>
+                <option value="English">English [Original]</option>
+                <option value="Spanish">Spanish (Español)</option>
+                <option value="French">French (Français)</option>
+                <option value="Japanese">Japanese (日本語)</option>
+                <option value="Tamil">Tamil (தமிழ்)</option>
+                <option value="Telugu">Telugu (తెలుగు)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-gray-400 mb-1">Stream Server Source</label>
+              <select id="liveStreamServerSelect" onchange="onStreamServerChanged()" class="w-full bg-[#0f1014] border border-gray-700 rounded-lg px-3 py-2 text-xs text-white focus:border-neon outline-none">
+                <option value="worker">Cloudflare Worker API (Multi-Lang)</option>
+                <option value="trailer">Official Trailer Stream</option>
+              </select>
+            </div>
+          </div>
           <div>
-            <label class="block text-xs font-semibold text-gray-400 mb-1">Direct Stream URL or Worker Stream</label>
+            <label class="block text-xs font-semibold text-gray-400 mb-1">Stream URL</label>
             <input id="liveStreamUrlInput" type="text" placeholder="https://cinelyx-api.surajjsingh0111.workers.dev/api/source?id=... or direct .mp4/.m3u8"
               class="w-full bg-[#0f1014] border border-gray-700 rounded-lg px-3 py-2 text-xs text-white focus:border-neon outline-none font-mono" />
           </div>
@@ -1050,6 +1083,7 @@
 
     let currentLiveTab = 'clip';
     let selectedLocalFilePath = '';
+    let selectedActiveMovie = null;
 
     function setLiveSourceTab(tab) {
       currentLiveTab = tab;
@@ -1081,12 +1115,11 @@
         picker.innerHTML = '';
         files.forEach((f, idx) => {
           const checked = idx === 0 ? 'checked' : '';
-          if (idx === 0) selectedLocalFilePath = f.path;
           const label = document.createElement('label');
           label.className = 'flex items-center justify-between p-2 rounded-lg bg-[#15171e] hover:border-neon border border-gray-800 cursor-pointer text-xs';
           label.innerHTML = `
             <div class="flex items-center gap-2 overflow-hidden">
-              <input type="radio" name="local_movie_file" class="accent-[#00ffa3]" value="${f.path}" ${checked} onchange="selectedLocalFilePath = this.value" />
+              <input type="radio" name="local_movie_file" class="accent-[#00ffa3]" value="${f.path}" ${checked} onchange="onLocalMovieSelected(this.value)" />
               <div class="truncate">
                 <span class="font-bold text-gray-200">${f.name}</span>
                 <span class="text-[10px] text-gray-400 block">${f.category} • ${f.size_mb} MB • ${f.ext}</span>
@@ -1094,10 +1127,54 @@
             </div>
             <span class="text-[10px] bg-purple-900/40 text-purple-300 px-2 py-0.5 rounded border border-purple-700/50">Full Video</span>`;
           picker.appendChild(label);
+          if (idx === 0) onLocalMovieSelected(f.path);
         });
       } catch (e) {
         picker.innerHTML = '<p class="text-red-400">Failed to load local files.</p>';
       }
+    }
+
+    async function onLocalMovieSelected(filePath) {
+      selectedLocalFilePath = filePath;
+      const box = document.getElementById('localAudioTrackBox');
+      const sel = document.getElementById('localAudioTrackSelect');
+      const load = document.getElementById('audioTrackLoading');
+      box.classList.remove('hidden');
+      load.classList.remove('hidden');
+      sel.innerHTML = '<option value="0">Probing audio tracks...</option>';
+
+      const movieName = filePath.split('\\').pop().split('/').pop().replace(/\.[^/.]+$/, "");
+      document.getElementById('liveTopBanner').value = `🔴 LIVE: ${movieName.toUpperCase()}`;
+      document.getElementById('liveBottomCta').value = `🍿 WATCH ${movieName.toUpperCase()} IN 4K`;
+
+      try {
+        const res = await fetch(`/api/media/probe-audio?file_path=${encodeURIComponent(filePath)}`);
+        const data = await res.json();
+        const tracks = data.tracks || [];
+        sel.innerHTML = '';
+        tracks.forEach(t => {
+          const opt = document.createElement('option');
+          opt.value = t.track_index;
+          opt.innerText = t.label;
+          opt.dataset.lang = t.language_name;
+          sel.appendChild(opt);
+        });
+        onLocalAudioTrackChanged();
+      } catch (e) {
+        sel.innerHTML = '<option value="0">Track 1: Default Audio</option>';
+      } finally {
+        load.classList.add('hidden');
+      }
+    }
+
+    function onLocalAudioTrackChanged() {
+      const sel = document.getElementById('localAudioTrackSelect');
+      const opt = sel.options[sel.selectedIndex];
+      if (!opt) return;
+      const langName = opt.dataset.lang || '';
+      const movieName = (selectedLocalFilePath || 'MOVIE').split('\\').pop().split('/').pop().replace(/\.[^/.]+$/, "");
+      const langSuffix = (langName && !langName.includes('Unknown') && !langName.includes('Default')) ? ` (${langName})` : '';
+      document.getElementById('liveTopBanner').value = `🔴 LIVE: ${movieName.toUpperCase()}${langSuffix}`;
     }
 
     async function searchLiveTmdb() {
@@ -1141,18 +1218,48 @@
     }
 
     function selectLiveTmdbMovie(m) {
+      selectedActiveMovie = m;
+      document.getElementById('liveTmdbResults').classList.add('hidden');
+      onStreamLangChanged();
+    }
+
+    function onStreamLangChanged() {
+      if (!selectedActiveMovie) return;
+      const m = selectedActiveMovie;
+      const lang = document.getElementById('liveStreamLangSelect').value;
       const safeTitle = (m.title || 'MOVIE').toUpperCase();
-      document.getElementById('liveTopBanner').value = `🔴 LIVE: ${safeTitle}`;
-      document.getElementById('liveBottomCta').value = `🍿 WATCH ${safeTitle} IN 4K`;
+      const langSuffix = lang !== 'Default' ? ` (${lang})` : '';
+      document.getElementById('liveTopBanner').value = `🔴 LIVE: ${safeTitle}${langSuffix}`;
+      document.getElementById('liveBottomCta').value = (lang === 'Hindi Dubbed' || lang === 'Dual Audio')
+        ? `🍿 WATCH FULL MOVIE IN DUAL AUDIO (HINDI + ENG) 4K`
+        : `🍿 WATCH ${safeTitle} IN 4K`;
+      updateStreamUrlInput();
+    }
+
+    function onStreamServerChanged() {
+      updateStreamUrlInput();
+    }
+
+    function updateStreamUrlInput() {
+      if (!selectedActiveMovie) return;
+      const m = selectedActiveMovie;
+      const srv = document.getElementById('liveStreamServerSelect').value;
+      const lang = document.getElementById('liveStreamLangSelect').value;
       const streamInput = document.getElementById('liveStreamUrlInput');
       const mId = m.tmdb_id || m.id;
       const mType = m.media_type || m.type || 'movie';
-      if (m.trailer_url && m.has_trailer) {
+
+      let langParam = '';
+      if (lang === 'Hindi Dubbed' || lang === 'Dual Audio') langParam = '&lang=hi';
+      else if (lang === 'Spanish') langParam = '&lang=es';
+      else if (lang === 'French') langParam = '&lang=fr';
+      else if (lang === 'Japanese') langParam = '&lang=ja';
+
+      if (srv === 'trailer' && m.trailer_url && m.has_trailer) {
         streamInput.value = m.trailer_url;
       } else {
-        streamInput.value = `https://cinelyx-api.surajjsingh0111.workers.dev/api/source?id=${mId}&type=${mType}`;
+        streamInput.value = `https://cinelyx-api.surajjsingh0111.workers.dev/api/source?id=${mId}&type=${mType}${langParam}`;
       }
-      document.getElementById('liveTmdbResults').classList.add('hidden');
     }
 
     async function openLiveModal(preselectClipId = '') {
@@ -1200,6 +1307,8 @@
         website_cta: document.getElementById('liveWebsiteCta').value.trim() || 'cinelyx.blogspot.com',
         top_banner: document.getElementById('liveTopBanner').value.trim() || '🔴 LIVE STREAM',
         bottom_cta: document.getElementById('liveBottomCta').value.trim() || '🍿 WATCH FULL MOVIE IN 4K (LINK IN BIO)',
+        audio_track_index: 0,
+        audio_language: 'Default',
         loop_stream: document.getElementById('liveLoop').checked,
         bitrate_kbps: parseInt(document.getElementById('liveBitrate').value, 10) || 2500
       };
@@ -1214,11 +1323,16 @@
         if (!finalP) return alert('Please select a local movie file or type its exact path on D: drive.');
         payload.file_path = finalP;
         payload.movie_title = finalP.split('\\').pop().split('/').pop();
+        const audioSel = document.getElementById('localAudioTrackSelect');
+        payload.audio_track_index = parseInt(audioSel.value, 10) || 0;
+        const opt = audioSel.options[audioSel.selectedIndex];
+        if (opt && opt.dataset.lang) payload.audio_language = opt.dataset.lang;
       } else if (currentLiveTab === 'stream_url') {
         const url = document.getElementById('liveStreamUrlInput').value.trim();
         if (!url) return alert('Enter a direct video stream URL or select a movie from search.');
         payload.stream_url = url;
-        payload.movie_title = document.getElementById('liveTmdbSearchInput').value.trim() || 'Movie Stream';
+        payload.movie_title = (selectedActiveMovie && selectedActiveMovie.title) || document.getElementById('liveTmdbSearchInput').value.trim() || 'Movie Stream';
+        payload.audio_language = document.getElementById('liveStreamLangSelect').value;
       }
 
       const res = await fetch('/api/stream/start', {

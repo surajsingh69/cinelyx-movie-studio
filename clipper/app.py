@@ -1312,6 +1312,8 @@ class LiveStreamStartRequest(BaseModel):
     file_path: Optional[str] = None
     stream_url: Optional[str] = None
     movie_title: Optional[str] = ""
+    audio_track_index: Optional[int] = 0
+    audio_language: Optional[str] = "Default"
     website_cta: Optional[str] = "cinelyx.blogspot.com"
     top_banner: Optional[str] = "🔴 LIVE STREAM"
     bottom_cta: Optional[str] = "🍿 WATCH FULL MOVIE IN 4K (LINK IN BIO)"
@@ -1424,6 +1426,88 @@ async def list_local_media_files(folder: Optional[str] = None):
     return {"files": results}
 
 
+@app.get("/api/media/probe-audio")
+async def probe_media_audio(file_path: str = Query(...)):
+    """Extract all available audio streams and languages from a video file."""
+    p = Path(file_path.strip())
+    if not p.exists() or not p.is_file():
+        raise HTTPException(status_code=404, detail="File not found")
+
+    cmd = [
+        "ffprobe",
+        "-v", "error",
+        "-show_streams",
+        "-select_streams", "a",
+        "-of", "json",
+        str(p.resolve())
+    ]
+    try:
+        res = subprocess.run(cmd, capture_output=True, text=True, check=True)
+        info = json.loads(res.stdout)
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Failed to probe audio tracks: {exc}")
+
+    tracks = []
+    streams = info.get("streams", [])
+    lang_names = {
+        "hin": "Hindi (हिंदी)",
+        "eng": "English",
+        "spa": "Spanish (Español)",
+        "fre": "French (Français)",
+        "fra": "French (Français)",
+        "ger": "German (Deutsch)",
+        "deu": "German (Deutsch)",
+        "ita": "Italian",
+        "jpn": "Japanese (日本語)",
+        "kor": "Korean (한국어)",
+        "rus": "Russian",
+        "tam": "Tamil (தமிழ்)",
+        "tel": "Telugu (తెలుగు)",
+        "kan": "Kannada (ಕನ್ನಡ)",
+        "mal": "Malayalam (മലയാളം)",
+        "ben": "Bengali (বাংলা)",
+        "pan": "Punjabi (ਪੰਜਾਬੀ)",
+        "mar": "Marathi (मराठी)",
+        "und": "Unknown / Original",
+    }
+
+    for idx, s in enumerate(streams):
+        lang = s.get("tags", {}).get("language", "") or s.get("tags", {}).get("LANGUAGE", "") or ""
+        title = s.get("tags", {}).get("title", "") or s.get("tags", {}).get("handler_name", "") or ""
+        channels = s.get("channels", 2)
+        ch_layout = s.get("channel_layout", "stereo")
+        codec = s.get("codec_name", "aac").upper()
+
+        human_lang = lang_names.get(lang.lower(), lang.upper() if lang else f"Track {idx + 1}")
+        label = f"Track {idx + 1}: {human_lang}"
+        if title and title != "handler_name":
+            label += f" — {title}"
+        label += f" ({codec}, {ch_layout})"
+
+        tracks.append({
+            "track_index": idx,
+            "stream_index": s.get("index"),
+            "language_code": lang,
+            "language_name": human_lang,
+            "channels": channels,
+            "codec": codec,
+            "label": label,
+        })
+
+    if not tracks:
+        tracks.append({
+            "track_index": 0,
+            "stream_index": 0,
+            "language_code": "und",
+            "language_name": "Default Audio",
+            "channels": 2,
+            "codec": "AAC",
+            "label": "Track 1: Default Audio",
+        })
+
+    return {"tracks": tracks, "total": len(tracks)}
+
+
 @app.get("/api/stream/status")
 async def get_stream_status():
     proc = LIVE_STREAM.get("proc")
@@ -1521,12 +1605,15 @@ async def start_live_stream(req: LiveStreamStartRequest):
     else:
         raise HTTPException(status_code=400, detail=f"Unknown source_type: {source_type}")
 
-    # Build layout filter
+    # Build layout filter & audio stream mapping
     aspect = req.aspect_mode or "9:16_branded"
-    safe_title = _clean_drawtext_str(req.movie_title or req.top_banner or "LIVE MOVIE")
-    safe_top = _clean_drawtext_str(req.top_banner or "LIVE STREAM")
+    lang_tag = f" ({req.audio_language})" if req.audio_language and req.audio_language not in ("Default", "") else ""
+    safe_title = _clean_drawtext_str(f"{req.movie_title or 'LIVE MOVIE'}{lang_tag}")
+    safe_top = _clean_drawtext_str(f"{req.top_banner or 'LIVE STREAM'}{lang_tag}")
     safe_cta = _clean_drawtext_str(req.bottom_cta or "WATCH FULL MOVIE IN 4K")
     safe_web = _clean_drawtext_str(req.website_cta or "cinelyx.blogspot.com")
+    if req.audio_language and req.audio_language not in ("Default", ""):
+        stream_label = f"{stream_label} [{req.audio_language}]"
 
     filter_complex = ""
     if aspect == "9:16_branded":
@@ -1541,27 +1628,32 @@ async def start_live_stream(req: LiveStreamStartRequest):
             f"drawbox=y=1380:w=1080:h=230:color=black@0.88:t=fill,"
             f"drawtext=text='{safe_cta}':fontcolor=yellow:fontsize=34:x=(w-text_w)/2:y=1405,"
             f"drawtext=text='{safe_web}':fontcolor=white:fontsize=48:x=(w-text_w)/2:y=1455,"
-            f"drawtext=text='LINK IN BIO':fontcolor=lime:fontsize=28:x=(w-text_w)/2:y=1520"
+            f"drawtext=text='LINK IN BIO':fontcolor=lime:fontsize=28:x=(w-text_w)/2:y=1520[v_out]"
         )
     elif aspect == "9:16_blur":
         filter_complex = (
             "split=2[v_bg][v_fg];"
             "[v_bg]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,boxblur=20:5,eq=brightness=-0.25[bg];"
             "[v_fg]scale=1080:1920:force_original_aspect_ratio=decrease[fg];"
-            "[bg][fg]overlay=(W-w)/2:(H-h)/2"
+            "[bg][fg]overlay=(W-w)/2:(H-h)/2[v_out]"
         )
     else:
         # 16:9 Landscape with website watermark
         filter_complex = (
             "scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2,"
             f"drawbox=x=w-440:y=30:w=410:h=60:color=black@0.75:t=fill,"
-            f"drawtext=text='{safe_web}':fontcolor=white:fontsize=28:x=w-420:y=48"
+            f"drawtext=text='{safe_web}':fontcolor=white:fontsize=28:x=w-420:y=48[v_out]"
         )
+
+    audio_track = int(req.audio_track_index or 0)
+    audio_map = f"0:a:{audio_track}?" if source_type != "clip" else "0:a:0?"
 
     cmd = ["ffmpeg", "-hide_banner", "-loglevel", "warning", "-re"]
     cmd.extend(input_args)
     cmd.extend([
         "-filter_complex", filter_complex,
+        "-map", "[v_out]",
+        "-map", audio_map,
         "-r", "30",
         "-c:v", "libx264",
         "-preset", "veryfast",
