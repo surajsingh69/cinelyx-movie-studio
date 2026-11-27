@@ -924,6 +924,11 @@ async def home():
     return HTMLResponse(index_file.read_text(encoding="utf-8"))
 
 
+@app.get("/health")
+async def health():
+    return {"status": "ok"}
+
+
 @app.get("/api/tmdb/search")
 async def tmdb_search(q: str = Query(..., min_length=1)):
     def _fetch():
