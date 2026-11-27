@@ -1,0 +1,13 @@
+.git/
+.github/
+Mega Movie Script/
+clipper/downloads/
+clipper/clips/
+clipper/cache/
+clipper/temp/
+clipper/bin/
+clipper/__pycache__/
+clipper/jobs_state.json
+*.mp4
+*.mkv
+*.exe
