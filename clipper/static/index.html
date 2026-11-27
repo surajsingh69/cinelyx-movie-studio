@@ -99,6 +99,20 @@
         <div id="tmdbResults" class="grid grid-cols-2 md:grid-cols-6 gap-2.5 mt-3 hidden"></div>
       </div>
 
+      <!-- 🎬 Movie Scene Clip Finder (YouTube) -->
+      <div class="mt-3 pt-4 border-t border-gray-800/80">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-xs font-semibold text-orange-400 uppercase tracking-wider"><i class="fab fa-youtube mr-1"></i>Find Movie Scene Clips (YouTube):</span>
+          <input id="clipSearchQuery" type="text" placeholder="e.g. Inception, The Dark Knight, Avengers..."
+            class="bg-[#0f1014] border border-gray-700 rounded-lg px-3 py-1.5 text-xs text-white w-60 focus:outline-none focus:border-orange-400"
+            onkeydown="if(event.key==='Enter') searchMovieClips()" />
+          <button onclick="searchMovieClips()" id="clipSearchBtn" class="bg-orange-500/15 hover:bg-orange-500/30 border border-orange-500/40 px-3 py-1.5 rounded-lg text-xs font-semibold text-orange-300 transition flex items-center gap-1.5">
+            <i class="fas fa-film"></i> Find Clips
+          </button>
+        </div>
+        <div id="clipSearchResults" class="grid grid-cols-2 md:grid-cols-4 gap-2.5 mt-3 hidden"></div>
+      </div>
+
       <!-- Job Progress Banner -->
       <div id="jobStatusBox" class="mt-4 hidden bg-[#0f1014] border border-gray-800 rounded-xl p-3">
         <div class="flex items-center justify-between text-xs mb-1.5">
@@ -526,6 +540,19 @@
 
         <!-- RTMP Settings -->
         <div class="space-y-2.5">
+          <!-- TikTok Live Studio Tip -->
+          <div class="bg-orange-500/10 border border-orange-500/30 rounded-xl p-3 text-xs text-orange-200 space-y-1.5">
+            <div class="flex items-center gap-2 font-bold text-orange-300">
+              <i class="fab fa-tiktok"></i> No TikTok Stream Key? Use TikTok LIVE Studio Instead!
+            </div>
+            <ul class="list-disc list-inside text-[11px] text-orange-200/80 space-y-0.5">
+              <li><b>TikTok LIVE Studio</b> (free PC app) lets you go live with <b>under 1000 followers</b></li>
+              <li>Download from <a href="https://www.tiktok.com/studio/download" target="_blank" class="underline text-orange-300 hover:text-white">tiktok.com/studio/download</a></li>
+              <li>Log in → Click "Request Access" → You may get approved instantly even with 100-200 followers</li>
+              <li>Once approved: use <b>OBS Virtual Camera</b> as the source, or screen-share this Clip Studio</li>
+              <li>Alternative: Go to TikTok Settings → Report a Problem → LIVE → "I can't start a LIVE" → Request access</li>
+            </ul>
+          </div>
           <div>
             <label class="block text-xs font-bold text-gray-400 uppercase mb-1">TikTok / YouTube RTMP Server URL</label>
             <input id="liveRtmpUrl" type="text" placeholder="rtmps://live-push.tiktok.com/live/ or rtmp://a.rtmp.youtube.com/live2"
@@ -649,6 +676,65 @@
           </div>`;
         box.appendChild(card);
       });
+    }
+
+    async function searchMovieClips() {
+      const q = document.getElementById('clipSearchQuery').value.trim();
+      if (q.length < 2) return;
+      const box = document.getElementById('clipSearchResults');
+      const btn = document.getElementById('clipSearchBtn');
+      box.classList.remove('hidden');
+      box.innerHTML = '<div class="col-span-full text-xs text-gray-400"><i class="fas fa-spinner fa-spin mr-1"></i>Searching YouTube for movie scene clips...</div>';
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Searching...';
+
+      try {
+        const res = await fetch(`/api/movie-clips/search?q=${encodeURIComponent(q)}`);
+        const data = await res.json();
+        box.innerHTML = '';
+
+        if (!data.results || !data.results.length) {
+          box.innerHTML = '<div class="col-span-full text-xs text-gray-400">No scene clips found. Try a different movie name.</div>';
+          return;
+        }
+
+        data.results.forEach(clip => {
+          const views = clip.view_count >= 1000000
+            ? `${(clip.view_count / 1000000).toFixed(1)}M`
+            : clip.view_count >= 1000
+            ? `${(clip.view_count / 1000).toFixed(0)}K`
+            : `${clip.view_count}`;
+
+          const card = document.createElement('button');
+          card.type = 'button';
+          card.className = 'text-left bg-[#0f1014] hover:border-orange-400 border border-gray-800 rounded-xl overflow-hidden transition group';
+          card.onclick = () => {
+            document.getElementById('videoUrlInput').value = clip.url;
+            document.getElementById('hookText').value = q.toUpperCase() + ' 🎬';
+            document.getElementById('ctaText').value = '🍿 Full movie → cinelyx.blogspot.com (link in bio)';
+            ingestUrl();
+          };
+          card.innerHTML = `
+            <div class="relative">
+              <img src="${clip.thumbnail}" class="w-full h-24 object-cover" onerror="this.src='https://i.ytimg.com/vi/${clip.id}/hqdefault.jpg'" />
+              <span class="absolute bottom-1 right-1 bg-black/80 text-white text-[10px] font-mono px-1.5 py-0.5 rounded">${clip.duration_str}</span>
+              <span class="absolute top-1 left-1 bg-orange-500/80 text-white text-[9px] font-bold px-1.5 py-0.5 rounded">${views} views</span>
+            </div>
+            <div class="p-2">
+              <p class="text-[11px] font-bold text-white truncate leading-tight">${clip.title}</p>
+              <p class="text-[10px] text-gray-400 truncate mt-0.5">${clip.channel}</p>
+              <div class="mt-1.5 flex items-center gap-1">
+                <span class="text-[9px] bg-orange-500/20 text-orange-300 px-1.5 py-0.5 rounded font-semibold">Click to Clip</span>
+              </div>
+            </div>`;
+          box.appendChild(card);
+        });
+      } catch (e) {
+        box.innerHTML = '<div class="col-span-full text-xs text-red-400">Failed to search. Make sure the app server is running.</div>';
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fas fa-film"></i> Find Clips';
+      }
     }
 
     function showJobBanner(msg, pct) {

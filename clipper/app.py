@@ -87,6 +87,11 @@ class IngestUrlRequest(BaseModel):
     full_download: bool = False
 
 
+class IngestLocalRequest(BaseModel):
+    file_path: str
+    target_duration: int = 75
+
+
 class ExportRequest(BaseModel):
     start: float
     end: float
@@ -927,6 +932,72 @@ async def home():
 @app.get("/health")
 async def health():
     return {"status": "ok"}
+
+
+@app.get("/api/movie-clips/search")
+async def movie_clips_search(q: str = Query(..., min_length=1)):
+    """Search YouTube for movie scene clips by movie name using yt-dlp."""
+    import yt_dlp
+
+    def _search():
+        queries = [
+            f"{q} best scene movie clip",
+            f"{q} movie scene HD",
+        ]
+        seen_ids = set()
+        results = []
+
+        ydl_opts = {
+            "quiet": True,
+            "no_warnings": True,
+            "extract_flat": True,
+            "skip_download": True,
+            "cachedir": str(CACHE_DIR / "yt-dlp"),
+        }
+
+        for search_q in queries:
+            if len(results) >= 10:
+                break
+            try:
+                with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+                    info = ydl.extract_info(f"ytsearch8:{search_q}", download=False)
+                    for entry in (info or {}).get("entries", []) or []:
+                        vid = entry.get("id", "")
+                        if not vid or vid in seen_ids:
+                            continue
+                        dur = entry.get("duration") or 0
+                        # Keep clips between 30s and 600s (skip full movies & too-short)
+                        if dur < 30 or dur > 600:
+                            continue
+                        seen_ids.add(vid)
+                        thumb = entry.get("thumbnail") or entry.get("thumbnails", [{}])[-1].get("url", "") if entry.get("thumbnails") else ""
+                        if not thumb:
+                            thumb = f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg"
+                        results.append({
+                            "id": vid,
+                            "url": f"https://www.youtube.com/watch?v={vid}",
+                            "title": entry.get("title", "Unknown Clip"),
+                            "duration": dur,
+                            "duration_str": f"{dur // 60}:{dur % 60:02d}",
+                            "view_count": entry.get("view_count") or 0,
+                            "channel": entry.get("channel") or entry.get("uploader") or "",
+                            "thumbnail": thumb,
+                        })
+                        if len(results) >= 10:
+                            break
+            except Exception:
+                continue
+
+        # Sort by view count (most popular scenes first)
+        results.sort(key=lambda x: x.get("view_count", 0), reverse=True)
+        return results[:8]
+
+    loop = asyncio.get_running_loop()
+    try:
+        clips = await loop.run_in_executor(None, _search)
+    except Exception:
+        clips = []
+    return JSONResponse({"results": clips, "query": q})
 
 
 @app.get("/api/tmdb/search")
