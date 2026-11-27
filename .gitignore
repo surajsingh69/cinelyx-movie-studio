@@ -1,0 +1,50 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# Environments
+.env
+.venv
+env/
+venv/
+ENV/
+
+# Large Media & Cache Directories (Never commit large video downloads or models)
+clipper/downloads/*
+!clipper/downloads/.gitkeep
+clipper/clips/*
+!clipper/clips/.gitkeep
+clipper/cache/*
+!clipper/cache/.gitkeep
+clipper/temp/*
+!clipper/temp/.gitkeep
+clipper/jobs_state.json
+
+# Binaries & portable tools
+clipper/bin/*
+!clipper/bin/.gitkeep
+*.exe
+*.dll
+
+# Media files
+*.mp4
+*.mkv
+*.webm
+*.avi
+*.mov
+*.wav
+*.mp3
+
+# OAuth tokens and private credentials
+*token*.json
+*secret*.json
+tiktok_creds*.json
+client_secret*.json
+
+# OS & Editor files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

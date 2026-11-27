@@ -1,0 +1,1077 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cinelyx Clip Studio — Local Viral Clipper</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet" />
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap');
+    body { font-family: 'Outfit', sans-serif; background: #0f1014; color: #e5e7eb; }
+    .text-neon { color: #00ffa3; }
+    .bg-neon { background: #00ffa3; }
+    .border-neon { border-color: #00ffa3; }
+    .card { background: #15171e; border: 1px solid #242736; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Header -->
+  <header class="border-b border-gray-800 bg-[#0c0d11]/90 backdrop-blur sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-neon/15 border border-neon/40 flex items-center justify-center">
+          <i class="fas fa-scissors text-neon"></i>
+        </div>
+        <div>
+          <h1 class="font-bold text-lg text-white leading-tight">Cinelyx <span class="text-neon">Clip Studio</span></h1>
+          <p class="text-xs text-gray-400">Localhost Viral 1–2 Min Shorts &amp; TikTok Clipper</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button onclick="openLiveModal()" id="liveNavBtn" class="bg-[#1a1c24] hover:border-red-500 border border-gray-700 px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition">
+          <i class="fas fa-tower-broadcast text-red-500"></i> <span id="liveNavLabel">Go Live</span>
+        </button>
+        <button onclick="openSocialModal()" id="socialBtn" class="bg-[#1a1c24] hover:border-neon border border-gray-700 px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition">
+          <i class="fas fa-share-nodes text-neon"></i> <span id="socialBtnLabel">Accounts (0/2)</span>
+        </button>
+        <button onclick="toggleHistory()" class="bg-[#1a1c24] hover:border-neon border border-gray-700 px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition">
+          <i class="fas fa-clock-rotate-left text-neon"></i> Recent Jobs &amp; Clips
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl w-full mx-auto px-4 py-6 space-y-6 flex-1">
+
+    <!-- Step 1: Input Source -->
+    <section class="card rounded-2xl p-5">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+        <h2 class="text-base font-bold text-white flex items-center gap-2">
+          <span class="w-6 h-6 rounded-full bg-neon text-black text-xs font-bold flex items-center justify-center">1</span>
+          Load Video from Link, File, or TMDB Trailer
+        </h2>
+        <div class="flex items-center gap-2 text-xs text-gray-400">
+          <span>Target Clip Length:</span>
+          <select id="targetDuration" class="bg-[#1a1c24] border border-gray-700 rounded-lg px-2.5 py-1 text-white focus:outline-none focus:border-neon">
+            <option value="60">60 sec (1:00)</option>
+            <option value="75" selected>75 sec (1:15)</option>
+            <option value="90">90 sec (1:30)</option>
+            <option value="120">120 sec (2:00)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="grid md:grid-cols-12 gap-3">
+        <!-- Paste Link -->
+        <div class="md:col-span-7 flex gap-2">
+          <input id="videoUrlInput" type="url" placeholder="Paste any video link (YouTube, direct .mp4, Vimeo, TikTok...)"
+            class="flex-1 bg-[#0f1014] border border-gray-700 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-neon" />
+          <button onclick="ingestUrl()" id="loadUrlBtn"
+            class="bg-neon hover:opacity-90 text-black font-bold px-5 py-2.5 rounded-xl text-sm whitespace-nowrap transition flex items-center gap-2">
+            <i class="fas fa-bolt"></i> Load &amp; Analyze
+          </button>
+        </div>
+
+        <!-- Upload Local File -->
+        <div class="md:col-span-5 flex gap-2">
+          <label class="flex-1 bg-[#1a1c24] hover:border-neon border border-dashed border-gray-600 rounded-xl px-4 py-2.5 text-sm text-gray-300 cursor-pointer flex items-center justify-center gap-2 transition">
+            <i class="fas fa-upload text-neon"></i>
+            <span id="uploadLabel">Or Upload Local Video File</span>
+            <input id="fileInput" type="file" accept="video/*" class="hidden" onchange="ingestFile(this)" />
+          </label>
+        </div>
+      </div>
+
+      <!-- Quick TMDB Trailer Finder -->
+      <div class="mt-4 pt-4 border-t border-gray-800/80">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-xs font-semibold text-gray-400 uppercase tracking-wider">Quick Movie Trailer (TMDB):</span>
+          <input id="tmdbQuery" type="text" placeholder="Search movie or series title..."
+            class="bg-[#0f1014] border border-gray-700 rounded-lg px-3 py-1.5 text-xs text-white w-60 focus:outline-none focus:border-neon"
+            onkeydown="if(event.key==='Enter') searchTmdb()" />
+          <button onclick="searchTmdb()" class="bg-[#1a1c24] hover:bg-[#252833] border border-gray-700 px-3 py-1.5 rounded-lg text-xs font-semibold transition">
+            <i class="fas fa-search mr-1 text-neon"></i> Find Trailer
+          </button>
+        </div>
+        <div id="tmdbResults" class="grid grid-cols-2 md:grid-cols-6 gap-2.5 mt-3 hidden"></div>
+      </div>
+
+      <!-- Job Progress Banner -->
+      <div id="jobStatusBox" class="mt-4 hidden bg-[#0f1014] border border-gray-800 rounded-xl p-3">
+        <div class="flex items-center justify-between text-xs mb-1.5">
+          <span id="jobStatusMsg" class="text-gray-200 font-medium">Processing...</span>
+          <span id="jobStatusPct" class="text-neon font-bold">0%</span>
+        </div>
+        <div class="w-full h-2 bg-gray-800 rounded-full overflow-hidden">
+          <div id="jobStatusBar" class="h-full bg-neon transition-all duration-300" style="width: 0%"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Recent History Drawer -->
+    <section id="historyBox" class="card rounded-2xl p-5 hidden">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="font-bold text-white text-sm">Recent Sources &amp; Exported Clips</h3>
+        <button onclick="toggleHistory()" class="text-xs text-gray-400 hover:text-white">Close</button>
+      </div>
+      <div class="grid md:grid-cols-2 gap-4">
+        <div>
+          <p class="text-xs text-gray-400 uppercase font-bold mb-2">Loaded Videos</p>
+          <div id="historyJobs" class="space-y-2 text-xs"></div>
+        </div>
+        <div>
+          <p class="text-xs text-gray-400 uppercase font-bold mb-2">Exported Clips</p>
+          <div id="historyClips" class="space-y-2 text-xs"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Workspace: Preview + Viral Highlights + Export -->
+    <section id="workspace" class="grid lg:grid-cols-12 gap-6 hidden">
+
+      <!-- Left: Video Player & Trimmer -->
+      <div class="lg:col-span-7 space-y-4">
+        <div class="card rounded-2xl p-4">
+          <div class="flex items-center justify-between gap-2 mb-3">
+            <h3 id="videoTitle" class="font-bold text-white text-sm truncate">Video Preview</h3>
+            <span id="videoMeta" class="text-xs text-gray-400 whitespace-nowrap"></span>
+          </div>
+
+          <div class="bg-[#0a0b0e] rounded-xl p-2 border border-gray-800 flex justify-center">
+            <div id="previewFrameWrap" class="relative bg-black rounded-xl overflow-hidden border border-gray-800 aspect-[9/16] h-[440px] max-w-full flex items-center justify-center">
+              <video id="previewVideo" controls class="w-full h-full object-contain"></video>
+              <iframe id="ytPreviewFrame" class="w-full h-full hidden" frameborder="0" allowfullscreen allow="autoplay; encrypted-media"></iframe>
+              <div id="previewHookOverlay" class="pointer-events-none hidden absolute top-6 inset-x-3 text-center font-bold text-neon text-sm drop-shadow-[0_2px_4px_rgba(0,0,0,0.95)]"></div>
+              <div id="previewCtaOverlay" class="pointer-events-none hidden absolute bottom-12 inset-x-3 text-center font-semibold text-white text-xs drop-shadow-[0_2px_4px_rgba(0,0,0,0.95)]"></div>
+            </div>
+          </div>
+
+          <!-- Trim Controls -->
+          <div class="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-3 items-end">
+            <div>
+              <label class="block text-xs text-gray-400 mb-1">Start (sec)</label>
+              <input id="startSec" type="number" step="0.5" min="0" value="0" onchange="updateDurationBadge()"
+                class="w-full bg-[#0f1014] border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:border-neon outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs text-gray-400 mb-1">End (sec)</label>
+              <input id="endSec" type="number" step="0.5" min="1" value="75" onchange="updateDurationBadge()"
+                class="w-full bg-[#0f1014] border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:border-neon outline-none" />
+            </div>
+            <button onclick="setStartFromPlayer()" class="bg-[#1a1c24] hover:border-neon border border-gray-700 rounded-lg px-3 py-2 text-xs font-semibold transition">
+              Set Start = Now
+            </button>
+            <button onclick="setEndFromPlayer()" class="bg-[#1a1c24] hover:border-neon border border-gray-700 rounded-lg px-3 py-2 text-xs font-semibold transition">
+              Set End = Now
+            </button>
+          </div>
+
+          <div class="mt-3 flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-gray-800">
+            <div class="flex items-center gap-2 text-xs">
+              <span class="text-gray-400">Selected Clip:</span>
+              <span id="clipRangeText" class="font-mono text-white font-bold">00:00 → 01:15</span>
+              <span id="clipDurBadge" class="px-2 py-0.5 rounded-full text-xs font-bold bg-neon/20 text-neon">75s (Optimal 1–2m)</span>
+            </div>
+            <button onclick="previewSegment()" class="bg-[#1a1c24] hover:bg-neon hover:text-black border border-gray-700 px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5">
+              <i class="fas fa-play"></i> Preview Segment
+            </button>
+          </div>
+        </div>
+
+        <!-- Viral Suggestions -->
+        <div class="card rounded-2xl p-4">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="font-bold text-white text-sm flex items-center gap-2">
+              <i class="fas fa-fire text-neon"></i> Viral Highlight Candidates (1–2 min)
+            </h3>
+            <span class="text-xs text-gray-400">Click a card to load timestamps</span>
+          </div>
+          <div id="highlightsList" class="grid sm:grid-cols-2 gap-2.5"></div>
+        </div>
+      </div>
+
+      <!-- Right: Export Studio & Ready Clips -->
+      <div class="lg:col-span-5 space-y-4">
+        <div class="card rounded-2xl p-5">
+          <h2 class="text-base font-bold text-white flex items-center gap-2 mb-4">
+            <span class="w-6 h-6 rounded-full bg-neon text-black text-xs font-bold flex items-center justify-center">2</span>
+            Export Settings (TikTok &amp; YouTube Shorts)
+          </h2>
+
+          <div class="space-y-4">
+            <div>
+              <label class="block text-xs font-bold text-gray-400 uppercase mb-1.5">Aspect Ratio</label>
+              <select id="aspectMode" onchange="updatePreviewAspect()" class="w-full bg-[#0f1014] border border-gray-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:border-neon outline-none">
+                <option value="9:16_blur">9:16 Cinema Blur (1080×1920 — Best for Movies)</option>
+                <option value="9:16_crop">9:16 Fullscreen Crop (1080×1920)</option>
+                <option value="16:9">16:9 Original Landscape</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-xs font-bold text-gray-400 uppercase mb-1.5">Top Hook Headline (Optional)</label>
+              <input id="hookText" type="text" oninput="updatePreviewAspect()" placeholder="e.g. WAIT FOR THE PLOT TWIST"
+                class="w-full bg-[#0f1014] border border-gray-700 rounded-xl px-3.5 py-2 text-sm text-white focus:border-neon outline-none" />
+            </div>
+
+            <div>
+              <label class="block text-xs font-bold text-gray-400 uppercase mb-1.5">Bottom Text / Handle (Optional)</label>
+              <input id="ctaText" type="text" oninput="updatePreviewAspect()" placeholder="e.g. Watch more on cinelyx.blogspot.com"
+                class="w-full bg-[#0f1014] border border-gray-700 rounded-xl px-3.5 py-2 text-sm text-white focus:border-neon outline-none" />
+            </div>
+
+            <label class="flex items-center gap-3 bg-[#0f1014] border border-gray-800 rounded-xl p-3 cursor-pointer">
+              <input id="burnCaptions" type="checkbox" class="accent-[#00ffa3] w-4 h-4" />
+              <div>
+                <span class="text-sm font-medium text-white block">Burn Auto-Captions (Whisper AI)</span>
+                <span class="text-xs text-gray-400">Transcribes speech and burns bold yellow subtitles</span>
+              </div>
+            </label>
+
+            <!-- Auto-Upload to YouTube & TikTok -->
+            <div class="bg-[#0f1014] border border-gray-800 rounded-xl p-3.5 space-y-3">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold text-gray-300 uppercase tracking-wider">Auto-Upload After Export</span>
+                <button type="button" onclick="openSocialModal()" class="text-xs text-neon hover:underline">Connect Accounts</button>
+              </div>
+              <input id="uploadTitle" type="text" placeholder="Upload Title / Caption (defaults to Hook or Video Title)"
+                class="w-full bg-[#15171e] border border-gray-700 rounded-lg px-3 py-2 text-xs text-white focus:border-neon outline-none" />
+              <textarea id="uploadDesc" rows="2" placeholder="YouTube description (optional)"
+                class="w-full bg-[#15171e] border border-gray-700 rounded-lg px-3 py-2 text-xs text-white focus:border-neon outline-none"></textarea>
+              <input id="uploadTags" type="text" placeholder="Tags / hashtags comma-separated (e.g. movies,shorts,cinelyx)"
+                class="w-full bg-[#15171e] border border-gray-700 rounded-lg px-3 py-2 text-xs text-white focus:border-neon outline-none" />
+
+              <div class="grid grid-cols-2 gap-2 text-xs">
+                <div>
+                  <label class="block text-gray-400 mb-1">YouTube Privacy</label>
+                  <select id="ytPrivacy" class="w-full bg-[#15171e] border border-gray-700 rounded-lg px-2.5 py-1.5 text-white outline-none">
+                    <option value="private">Private</option>
+                    <option value="unlisted">Unlisted</option>
+                    <option value="public">Public</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-gray-400 mb-1">TikTok Mode</label>
+                  <select id="tiktokMode" class="w-full bg-[#15171e] border border-gray-700 rounded-lg px-2.5 py-1.5 text-white outline-none">
+                    <option value="draft">Drafts / Inbox</option>
+                    <option value="direct">Direct Post</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-2 gap-2 pt-1">
+                <label class="flex items-center gap-2 text-xs text-gray-200 cursor-pointer">
+                  <input id="autoUploadYt" type="checkbox" class="accent-[#00ffa3] w-4 h-4" />
+                  <span><i class="fab fa-youtube text-red-500 mr-1"></i>YouTube</span>
+                </label>
+                <label class="flex items-center gap-2 text-xs text-gray-200 cursor-pointer">
+                  <input id="autoUploadTt" type="checkbox" class="accent-[#00ffa3] w-4 h-4" />
+                  <span><i class="fab fa-tiktok text-white mr-1"></i>TikTok</span>
+                </label>
+              </div>
+            </div>
+
+            <button onclick="exportClip()" id="exportBtn"
+              class="w-full bg-neon hover:opacity-90 text-black font-bold py-3 rounded-xl text-sm transition flex items-center justify-center gap-2">
+              <i class="fas fa-film"></i> Export Ready-to-Upload MP4
+            </button>
+
+            <div id="exportStatusBox" class="hidden bg-[#0f1014] border border-gray-800 rounded-xl p-3">
+              <div class="flex items-center justify-between text-xs mb-1.5">
+                <span id="exportStatusMsg" class="text-gray-200">Rendering...</span>
+                <span id="exportStatusPct" class="text-neon font-bold">0%</span>
+              </div>
+              <div class="w-full h-2 bg-gray-800 rounded-full overflow-hidden">
+                <div id="exportStatusBar" class="h-full bg-neon transition-all duration-300" style="width: 0%"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Exported Clips List -->
+        <div class="card rounded-2xl p-5">
+          <h3 class="font-bold text-white text-sm mb-3 flex items-center gap-2">
+            <i class="fas fa-check-circle text-neon"></i> Exported Clips
+          </h3>
+          <div id="exportedClipsList" class="space-y-3 text-xs text-gray-400">
+            No clips exported for this video yet.
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Social Accounts Modal -->
+  <div id="socialModal" class="fixed inset-0 z-50 bg-black/80 hidden p-4 overflow-y-auto backdrop-blur-sm">
+    <div class="min-h-full flex items-center justify-center">
+      <div class="w-full max-w-xl bg-[#15171e] border border-gray-800 rounded-2xl p-6 space-y-5 relative">
+        <button onclick="closeSocialModal()" class="absolute top-4 right-4 text-gray-400 hover:text-white">
+          <i class="fas fa-times text-lg"></i>
+        </button>
+        <div>
+          <h3 class="text-lg font-bold text-white">Connect YouTube &amp; TikTok</h3>
+          <p class="text-xs text-gray-400 mt-1">Uses official OAuth 2.0 APIs. Credentials stay locally in <code>social_config.json</code>.</p>
+        </div>
+
+        <!-- YouTube Box -->
+        <div class="bg-[#0f1014] border border-gray-800 rounded-xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-sm text-white"><i class="fab fa-youtube text-red-500 mr-1.5"></i>YouTube Data API v3</span>
+            <span id="ytConnBadge" class="text-xs text-gray-400">Not connected</span>
+          </div>
+          <p class="text-[11px] text-gray-400">Authorized Redirect URI: <code id="ytRedirectUri" class="text-neon select-all"></code></p>
+          <div class="grid sm:grid-cols-2 gap-2">
+            <input id="googleClientId" type="text" placeholder="Google Client ID" class="bg-[#15171e] border border-gray-700 rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-neon" />
+            <input id="googleClientSecret" type="password" placeholder="Google Client Secret" class="bg-[#15171e] border border-gray-700 rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-neon" />
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" onclick="saveAndConnect('youtube')" class="bg-red-600 hover:bg-red-500 text-white text-xs font-bold px-4 py-2 rounded-lg transition">Connect YouTube</button>
+            <button type="button" onclick="disconnectSocial('youtube')" id="ytDisconnectBtn" class="hidden bg-[#1a1c24] border border-gray-700 text-gray-300 text-xs px-3 py-2 rounded-lg">Disconnect</button>
+          </div>
+        </div>
+
+        <!-- TikTok Box -->
+        <div class="bg-[#0f1014] border border-gray-800 rounded-xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-sm text-white"><i class="fab fa-tiktok text-white mr-1.5"></i>TikTok Content Posting API</span>
+            <span id="ttConnBadge" class="text-xs text-gray-400">Not connected</span>
+          </div>
+          <p class="text-[11px] text-gray-400">Redirect URI: <code id="ttRedirectUri" class="text-neon select-all"></code></p>
+          <div class="grid sm:grid-cols-2 gap-2">
+            <input id="tiktokClientKey" type="text" placeholder="TikTok Client Key" class="bg-[#15171e] border border-gray-700 rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-neon" />
+            <input id="tiktokClientSecret" type="password" placeholder="TikTok Client Secret" class="bg-[#15171e] border border-gray-700 rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-neon" />
+          </div>
+          <label class="flex items-center gap-2 text-xs text-gray-300 cursor-pointer">
+            <input id="ttDirectScope" type="checkbox" class="accent-[#00ffa3]" />
+            <span>Request <code>video.publish</code> scope (Direct Post — requires TikTok app approval; unchecked uses Drafts/Inbox)</span>
+          </label>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" onclick="saveAndConnect('tiktok')" class="bg-neon hover:opacity-90 text-black text-xs font-bold px-4 py-2 rounded-lg transition">Connect TikTok</button>
+            <button type="button" onclick="disconnectSocial('tiktok')" id="ttDisconnectBtn" class="hidden bg-[#1a1c24] border border-gray-700 text-gray-300 text-xs px-3 py-2 rounded-lg">Disconnect</button>
+          </div>
+        </div>
+
+        <div class="flex justify-end">
+          <button type="button" onclick="saveSocialCredsOnly()" class="bg-[#1a1c24] hover:border-neon border border-gray-700 text-xs font-semibold px-4 py-2 rounded-lg">Save Keys Only</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Live Stream (TikTok / YouTube RTMP) Modal -->
+  <div id="liveModal" class="fixed inset-0 z-50 bg-black/80 hidden p-4 overflow-y-auto backdrop-blur-sm">
+    <div class="min-h-full flex items-center justify-center">
+      <div class="w-full max-w-xl bg-[#15171e] border border-gray-800 rounded-2xl p-6 space-y-4 relative">
+        <button onclick="closeLiveModal()" class="absolute top-4 right-4 text-gray-400 hover:text-white">
+          <i class="fas fa-times text-lg"></i>
+        </button>
+
+        <div>
+          <h3 class="text-lg font-bold text-white flex items-center gap-2">
+            <i class="fas fa-tower-broadcast text-red-500"></i> Live Stream Clips (TikTok / RTMP)
+          </h3>
+          <p class="text-xs text-gray-400 mt-1">
+            TikTok has no OAuth API for Live keys. If your account has TikTok LIVE Producer enabled, get your <strong>Server URL</strong> &amp; <strong>Stream Key</strong> from
+            <a href="https://livecenter.tiktok.com/producer" target="_blank" class="text-neon underline">livecenter.tiktok.com/producer</a> and paste them below.
+          </p>
+        </div>
+
+        <div id="liveStatusBanner" class="bg-[#0f1014] border border-gray-800 rounded-xl p-3 text-xs flex items-center justify-between">
+          <span id="liveStatusText" class="text-gray-300">Status: Idle</span>
+          <span id="liveUptimeText" class="font-mono text-neon"></span>
+        </div>
+
+        <div class="space-y-2.5">
+          <div>
+            <label class="block text-xs font-bold text-gray-400 uppercase mb-1">RTMP Server URL</label>
+            <input id="liveRtmpUrl" type="text" placeholder="rtmp://push-rtmp-...tiktok.com/live/"
+              class="w-full bg-[#0f1014] border border-gray-700 rounded-lg px-3 py-2 text-xs text-white focus:border-neon outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-gray-400 uppercase mb-1">Stream Key</label>
+            <input id="liveStreamKey" type="password" placeholder="Paste your Stream Key"
+              class="w-full bg-[#0f1014] border border-gray-700 rounded-lg px-3 py-2 text-xs text-white focus:border-neon outline-none" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3 text-xs">
+          <label class="flex items-center gap-2 bg-[#0f1014] border border-gray-800 rounded-lg px-3 py-2 cursor-pointer text-gray-200">
+            <input id="liveLoop" type="checkbox" checked class="accent-[#00ffa3]" />
+            <span>Loop clips continuously</span>
+          </label>
+          <select id="liveBitrate" class="bg-[#0f1014] border border-gray-700 rounded-lg px-3 py-2 text-white outline-none">
+            <option value="2500">2500 kbps (TikTok Recommended)</option>
+            <option value="4000">4000 kbps (High Quality)</option>
+            <option value="1800">1800 kbps (Low Bandwidth)</option>
+          </select>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label class="text-xs font-bold text-gray-400 uppercase">Select Exported Clips to Stream</label>
+            <button type="button" onclick="selectAllLiveClips()" class="text-xs text-neon hover:underline">Select All</button>
+          </div>
+          <div id="liveClipsPicker" class="max-h-40 overflow-y-auto bg-[#0f1014] border border-gray-800 rounded-xl p-2.5 space-y-1.5 text-xs"></div>
+        </div>
+
+        <div class="flex gap-2 pt-1">
+          <button type="button" onclick="startLiveStream()" class="flex-1 bg-red-600 hover:bg-red-500 text-white font-bold py-2.5 rounded-xl text-sm transition">
+            <i class="fas fa-play mr-1.5"></i> Start Live Stream
+          </button>
+          <button type="button" onclick="stopLiveStream()" class="bg-[#1a1c24] hover:border-red-500 border border-gray-700 text-gray-200 font-bold px-5 py-2.5 rounded-xl text-sm transition">
+            <i class="fas fa-stop mr-1.5"></i> Stop
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let activeJobId = null;
+    let activeJobDuration = 0;
+    let activeYoutubeId = '';
+    let hasDirectPreview = true;
+    let jobPollTimer = null;
+    let clipPollTimer = null;
+    let previewStopAt = null;
+
+    function fmtTime(sec) {
+      sec = Math.max(0, Math.floor(sec || 0));
+      const h = Math.floor(sec / 3600);
+      const m = Math.floor((sec % 3600) / 60);
+      const s = sec % 60;
+      return h > 0
+        ? `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
+        : `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
+
+    async function ingestUrl() {
+      const url = document.getElementById('videoUrlInput').value.trim();
+      const target = parseInt(document.getElementById('targetDuration').value, 10) || 75;
+      if (!url) return alert('Paste a video URL first.');
+
+      showJobBanner('Submitting link...', 5);
+      const res = await fetch('/api/ingest/url', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url, target_duration: target })
+      });
+      const data = await res.json();
+      if (!res.ok) return alert(data.detail || 'Error loading URL');
+      startJobPolling(data.job_id);
+    }
+
+    async function ingestFile(input) {
+      const file = input.files[0];
+      if (!file) return;
+      const target = document.getElementById('targetDuration').value || '75';
+      document.getElementById('uploadLabel').innerText = `Uploading ${file.name}...`;
+      showJobBanner(`Uploading ${file.name}...`, 20);
+
+      const res = await fetch('/api/ingest/upload', {
+        method: 'POST',
+        headers: {
+          'X-Filename': file.name,
+          'X-Target-Duration': target
+        },
+        body: file
+      });
+      const data = await res.json();
+      document.getElementById('uploadLabel').innerText = 'Or Upload Local Video File';
+      if (!res.ok) return alert(data.detail || 'Upload failed');
+      startJobPolling(data.job_id);
+    }
+
+    async function searchTmdb() {
+      const q = document.getElementById('tmdbQuery').value.trim();
+      if (q.length < 2) return;
+      const box = document.getElementById('tmdbResults');
+      box.classList.remove('hidden');
+      box.innerHTML = '<div class="col-span-full text-xs text-gray-400">Searching TMDB trailers...</div>';
+
+      const res = await fetch(`/api/tmdb/search?q=${encodeURIComponent(q)}`);
+      const data = await res.json();
+      box.innerHTML = '';
+      if (!data.results || !data.results.length) {
+        box.innerHTML = '<div class="col-span-full text-xs text-gray-400">No official trailers found.</div>';
+        return;
+      }
+
+      data.results.forEach(item => {
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = 'text-left bg-[#0f1014] hover:border-neon border border-gray-800 rounded-xl p-2 transition flex items-center gap-2';
+        card.onclick = () => {
+          document.getElementById('videoUrlInput').value = item.trailer_url;
+          ingestUrl();
+        };
+        card.innerHTML = `
+          ${item.poster ? `<img src="${item.poster}" class="w-10 h-14 object-cover rounded" />` : ''}
+          <div class="min-w-0">
+            <p class="text-xs font-bold text-white truncate">${item.title}</p>
+            <p class="text-[11px] text-gray-400">${item.year || ''} • Trailer</p>
+          </div>`;
+        box.appendChild(card);
+      });
+    }
+
+    function showJobBanner(msg, pct) {
+      document.getElementById('jobStatusBox').classList.remove('hidden');
+      document.getElementById('jobStatusMsg').innerText = msg;
+      document.getElementById('jobStatusPct').innerText = `${pct}%`;
+      document.getElementById('jobStatusBar').style.width = `${pct}%`;
+    }
+
+    function startJobPolling(jobId) {
+      activeJobId = jobId;
+      if (jobPollTimer) clearInterval(jobPollTimer);
+      pollJobOnce(jobId);
+      jobPollTimer = setInterval(() => pollJobOnce(jobId), 1200);
+    }
+
+    async function pollJobOnce(jobId) {
+      const res = await fetch(`/api/jobs/${jobId}`);
+      if (!res.ok) return;
+      const job = await res.json();
+      showJobBanner(job.message || job.status, job.progress || 0);
+
+      if (job.status === 'ready') {
+        clearInterval(jobPollTimer);
+        jobPollTimer = null;
+        loadWorkspace(job);
+      } else if (job.status === 'error') {
+        clearInterval(jobPollTimer);
+        jobPollTimer = null;
+      }
+    }
+
+    function loadWorkspace(job) {
+      activeJobId = job.job_id;
+      activeJobDuration = job.duration || 0;
+      activeYoutubeId = job.youtube_id || '';
+      hasDirectPreview = !!job.has_direct_preview;
+
+      document.getElementById('workspace').classList.remove('hidden');
+      document.getElementById('videoTitle').innerText = job.title || 'Loaded Video';
+      document.getElementById('videoMeta').innerText = `${fmtTime(job.duration)} • ${job.width}×${job.height}`;
+
+      const video = document.getElementById('previewVideo');
+      const ytFrame = document.getElementById('ytPreviewFrame');
+
+      if (hasDirectPreview) {
+        ytFrame.classList.add('hidden');
+        ytFrame.src = '';
+        video.classList.remove('hidden');
+        video.src = `/media/source/${job.job_id}`;
+        video.ontimeupdate = () => {
+          if (previewStopAt !== null && video.currentTime >= previewStopAt) {
+            video.pause();
+            previewStopAt = null;
+          }
+        };
+      } else if (activeYoutubeId) {
+        video.pause();
+        video.src = '';
+        video.classList.add('hidden');
+        ytFrame.classList.remove('hidden');
+      }
+
+      renderHighlights(job.highlights || []);
+      if (job.highlights && job.highlights.length > 0) {
+        selectHighlight(job.highlights[0]);
+      } else {
+        document.getElementById('startSec').value = 0;
+        document.getElementById('endSec').value = Math.min(75, Math.floor(job.duration || 60));
+        updateDurationBadge();
+        if (!hasDirectPreview && activeYoutubeId) {
+          ytFrame.src = `https://www.youtube.com/embed/${activeYoutubeId}?start=0`;
+        }
+      }
+      updatePreviewAspect();
+      renderExportedClips(job.clips || []);
+    }
+
+    function updatePreviewAspect() {
+      const mode = document.getElementById('aspectMode').value;
+      const wrap = document.getElementById('previewFrameWrap');
+      const video = document.getElementById('previewVideo');
+      const hookEl = document.getElementById('previewHookOverlay');
+      const ctaEl = document.getElementById('previewCtaOverlay');
+      const hookTxt = document.getElementById('hookText').value.trim();
+      const ctaTxt = document.getElementById('ctaText').value.trim();
+
+      if (mode === '16:9') {
+        wrap.className = 'relative bg-black rounded-xl overflow-hidden border border-gray-800 aspect-video w-full flex items-center justify-center';
+        video.className = 'w-full h-full object-contain';
+      } else if (mode === '9:16_crop') {
+        wrap.className = 'relative bg-black rounded-xl overflow-hidden border border-gray-800 aspect-[9/16] h-[440px] max-w-full flex items-center justify-center';
+        video.className = 'w-full h-full object-cover';
+      } else {
+        wrap.className = 'relative bg-gradient-to-b from-[#171b24] via-black to-[#171b24] rounded-xl overflow-hidden border border-gray-800 aspect-[9/16] h-[440px] max-w-full flex items-center justify-center';
+        video.className = 'w-full h-full object-contain';
+      }
+
+      if (hookTxt) {
+        hookEl.innerText = hookTxt;
+        hookEl.classList.remove('hidden');
+      } else {
+        hookEl.classList.add('hidden');
+      }
+
+      if (ctaTxt) {
+        ctaEl.innerText = ctaTxt;
+        ctaEl.classList.remove('hidden');
+      } else {
+        ctaEl.classList.add('hidden');
+      }
+    }
+
+    function renderHighlights(highlights) {
+      const list = document.getElementById('highlightsList');
+      list.innerHTML = '';
+      highlights.forEach(h => {
+        const card = document.createElement('div');
+        card.className = 'bg-[#0f1014] hover:border-neon border border-gray-800 rounded-xl p-3 transition flex flex-col justify-between gap-2 cursor-pointer';
+        card.onclick = () => selectHighlight(h);
+        card.innerHTML = `
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <span class="text-xs font-bold text-neon">Clip #${h.id} • Score ${h.score}/100</span>
+              <span class="text-xs font-mono text-gray-300">${fmtTime(h.start)} → ${fmtTime(h.end)} (${Math.round(h.duration)}s)</span>
+            </div>
+            <p class="text-xs text-gray-400">${h.reason}</p>
+          </div>
+          <div class="flex gap-2 pt-1">
+            <button type="button" class="flex-1 bg-[#1a1c24] hover:bg-[#252833] text-white text-[11px] font-semibold py-1.5 rounded-lg transition">Preview</button>
+            <button type="button" class="flex-1 bg-neon hover:opacity-90 text-black text-[11px] font-bold py-1.5 rounded-lg transition">Render Clip</button>
+          </div>`;
+        const [prevBtn, expBtn] = card.querySelectorAll('button');
+        prevBtn.onclick = (e) => { e.stopPropagation(); selectHighlight(h); previewSegment(); };
+        expBtn.onclick = (e) => { e.stopPropagation(); selectHighlight(h); exportClip(); };
+        list.appendChild(card);
+      });
+    }
+
+    function selectHighlight(h) {
+      document.getElementById('startSec').value = h.start;
+      document.getElementById('endSec').value = h.end;
+      updateDurationBadge();
+      if (hasDirectPreview) {
+        document.getElementById('previewVideo').currentTime = h.start;
+      } else if (activeYoutubeId) {
+        document.getElementById('ytPreviewFrame').src = `https://www.youtube.com/embed/${activeYoutubeId}?start=${Math.floor(h.start)}&end=${Math.ceil(h.end)}`;
+      }
+    }
+
+    function setStartFromPlayer() {
+      if (!hasDirectPreview) return alert('For YouTube stream preview, enter Start/End seconds directly or click a Highlight card.');
+      const t = document.getElementById('previewVideo').currentTime || 0;
+      document.getElementById('startSec').value = t.toFixed(1);
+      updateDurationBadge();
+    }
+
+    function setEndFromPlayer() {
+      if (!hasDirectPreview) return alert('For YouTube stream preview, enter Start/End seconds directly or click a Highlight card.');
+      const t = document.getElementById('previewVideo').currentTime || 0;
+      document.getElementById('endSec').value = t.toFixed(1);
+      updateDurationBadge();
+    }
+
+    function updateDurationBadge() {
+      const s = parseFloat(document.getElementById('startSec').value) || 0;
+      const e = parseFloat(document.getElementById('endSec').value) || 0;
+      const dur = Math.max(0, e - s);
+      document.getElementById('clipRangeText').innerText = `${fmtTime(s)} → ${fmtTime(e)}`;
+      const badge = document.getElementById('clipDurBadge');
+      if (dur >= 60 && dur <= 120) {
+        badge.className = 'px-2 py-0.5 rounded-full text-xs font-bold bg-neon/20 text-neon';
+        badge.innerText = `${Math.round(dur)}s (Optimal 1–2m)`;
+      } else {
+        badge.className = 'px-2 py-0.5 rounded-full text-xs font-bold bg-yellow-500/20 text-yellow-300';
+        badge.innerText = `${Math.round(dur)}s`;
+      }
+    }
+
+    function previewSegment() {
+      const s = parseFloat(document.getElementById('startSec').value) || 0;
+      const e = parseFloat(document.getElementById('endSec').value) || 0;
+      if (hasDirectPreview) {
+        const video = document.getElementById('previewVideo');
+        previewStopAt = e > s ? e : null;
+        video.currentTime = s;
+        video.play();
+      } else if (activeYoutubeId) {
+        const endParam = e > s ? `&end=${Math.ceil(e)}` : '';
+        document.getElementById('ytPreviewFrame').src = `https://www.youtube.com/embed/${activeYoutubeId}?start=${Math.floor(s)}${endParam}&autoplay=1`;
+      }
+    }
+
+    async function exportClip() {
+      if (!activeJobId) return;
+      const start = parseFloat(document.getElementById('startSec').value) || 0;
+      const end = parseFloat(document.getElementById('endSec').value) || 0;
+      if (end <= start) return alert('End time must be after Start time.');
+
+      const autoYt = document.getElementById('autoUploadYt').checked;
+      const autoTt = document.getElementById('autoUploadTt').checked;
+
+      const payload = {
+        start,
+        end,
+        aspect_mode: document.getElementById('aspectMode').value,
+        hook_text: document.getElementById('hookText').value,
+        cta_text: document.getElementById('ctaText').value,
+        burn_captions: document.getElementById('burnCaptions').checked,
+        auto_upload_youtube: autoYt,
+        auto_upload_tiktok: autoTt,
+        upload_title: document.getElementById('uploadTitle').value,
+        upload_description: document.getElementById('uploadDesc').value,
+        upload_tags: document.getElementById('uploadTags').value,
+        yt_privacy: document.getElementById('ytPrivacy').value,
+        tiktok_mode: document.getElementById('tiktokMode').value
+      };
+
+      const box = document.getElementById('exportStatusBox');
+      box.classList.remove('hidden');
+      document.getElementById('exportStatusMsg').innerText = 'Starting render...';
+      document.getElementById('exportStatusPct').innerText = '5%';
+      document.getElementById('exportStatusBar').style.width = '5%';
+
+      const res = await fetch(`/api/jobs/${activeJobId}/export`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (!res.ok) return alert(data.detail || 'Export failed');
+
+      if (clipPollTimer) clearInterval(clipPollTimer);
+      clipPollTimer = setInterval(async () => {
+        const cr = await fetch(`/api/clips/${data.clip_id}`);
+        if (!cr.ok) return;
+        const clip = await cr.json();
+        document.getElementById('exportStatusMsg').innerText = clip.message || clip.status;
+        document.getElementById('exportStatusPct').innerText = `${clip.progress || 0}%`;
+        document.getElementById('exportStatusBar').style.width = `${clip.progress || 0}%`;
+
+        if (clip.status === 'done' || clip.status === 'error') {
+          pollJobOnce(activeJobId);
+          const up = clip.uploads || {};
+          const stillUploading = ['youtube', 'tiktok'].some(p => up[p] && up[p].status === 'uploading');
+          if (!stillUploading && !(clip.status === 'done' && (autoYt || autoTt) && !Object.keys(up).length)) {
+            clearInterval(clipPollTimer);
+            clipPollTimer = null;
+          }
+        }
+      }, 1200);
+    }
+
+    async function uploadClipTo(clipId, platform) {
+      const payload = {
+        platforms: [platform],
+        title: document.getElementById('uploadTitle').value || document.getElementById('hookText').value || '',
+        description: document.getElementById('uploadDesc').value || '',
+        tags: document.getElementById('uploadTags').value || '',
+        yt_privacy: document.getElementById('ytPrivacy').value,
+        tiktok_mode: document.getElementById('tiktokMode').value
+      };
+      const res = await fetch(`/api/clips/${clipId}/upload`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      if (!res.ok) {
+        const err = await res.json();
+        return alert(err.detail || 'Upload failed');
+      }
+      pollUploadForClip(clipId);
+    }
+
+    function pollUploadForClip(clipId) {
+      const t = setInterval(async () => {
+        if (activeJobId) await pollJobOnce(activeJobId);
+        const cr = await fetch(`/api/clips/${clipId}`);
+        if (!cr.ok) return clearInterval(t);
+        const clip = await cr.json();
+        const up = clip.uploads || {};
+        const active = Object.values(up).some(u => u && u.status === 'uploading');
+        if (!active) clearInterval(t);
+      }, 1500);
+    }
+
+    function renderUploadStatus(up) {
+      if (!up) return '';
+      const lines = [];
+      for (const [plat, info] of Object.entries(up)) {
+        if (!info) continue;
+        const name = plat === 'youtube' ? 'YouTube' : 'TikTok';
+        if (info.status === 'done') {
+          const link = info.url ? ` — <a href="${info.url}" target="_blank" class="underline text-neon">View</a>` : '';
+          lines.push(`<div class="text-[11px] text-neon">${name}: ${info.message}${link}</div>`);
+        } else if (info.status === 'error') {
+          lines.push(`<div class="text-[11px] text-red-400">${name}: ${info.message}</div>`);
+        } else {
+          lines.push(`<div class="text-[11px] text-yellow-300">${name}: ${info.message}</div>`);
+        }
+      }
+      return lines.join('');
+    }
+
+    function renderExportedClips(clips) {
+      const box = document.getElementById('exportedClipsList');
+      if (!clips.length) {
+        box.innerHTML = 'No clips exported for this video yet.';
+        return;
+      }
+      box.innerHTML = '';
+      clips.forEach(c => {
+        const div = document.createElement('div');
+        div.className = 'bg-[#0f1014] border border-gray-800 rounded-xl p-3 space-y-2';
+        if (c.status === 'done') {
+          div.innerHTML = `
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-white">${fmtTime(c.start)} → ${fmtTime(c.end)} (${Math.round(c.duration || 0)}s)</span>
+              <span class="text-neon font-semibold">${c.size_mb || '?'} MB • ${c.aspect_mode}</span>
+            </div>
+            <video controls src="${c.download_url}" class="w-full max-h-64 rounded-lg bg-black"></video>
+            <div class="grid grid-cols-4 gap-2">
+              <a href="${c.download_url}?download=1" class="text-center bg-neon text-black font-bold py-2 rounded-lg hover:opacity-90 transition">
+                <i class="fas fa-download mr-1"></i>MP4
+              </a>
+              <button type="button" onclick="uploadClipTo('${c.clip_id}', 'youtube')" class="bg-red-600 hover:bg-red-500 text-white font-bold py-2 rounded-lg transition">
+                <i class="fab fa-youtube mr-1"></i>YT
+              </button>
+              <button type="button" onclick="uploadClipTo('${c.clip_id}', 'tiktok')" class="bg-[#1a1c24] hover:border-neon border border-gray-700 text-white font-bold py-2 rounded-lg transition">
+                <i class="fab fa-tiktok mr-1"></i>TikTok
+              </button>
+              <button type="button" onclick="openLiveModal('${c.clip_id}')" class="bg-[#1a1c24] hover:border-red-500 border border-gray-700 text-red-400 font-bold py-2 rounded-lg transition">
+                <i class="fas fa-tower-broadcast mr-1"></i>Live
+              </button>
+            </div>
+            ${renderUploadStatus(c.uploads)}`;
+        } else {
+          div.innerHTML = `<p class="text-gray-300">${c.message || c.status}</p>`;
+        }
+        box.appendChild(div);
+      });
+    }
+
+    async function refreshSocialStatus() {
+      try {
+        const res = await fetch('/api/social/status');
+        if (!res.ok) return;
+        const st = await res.json();
+        const count = (st.youtube.connected ? 1 : 0) + (st.tiktok.connected ? 1 : 0);
+        document.getElementById('socialBtnLabel').innerText = `Accounts (${count}/2)`;
+
+        const ytBadge = document.getElementById('ytConnBadge');
+        const ytDis = document.getElementById('ytDisconnectBtn');
+        if (st.youtube.connected) {
+          ytBadge.className = 'text-xs text-neon font-semibold';
+          ytBadge.innerText = `Connected: ${st.youtube.channel_title || 'YouTube'}`;
+          ytDis.classList.remove('hidden');
+        } else {
+          ytBadge.className = 'text-xs text-gray-400';
+          ytBadge.innerText = st.youtube.configured ? 'Keys saved (click Connect)' : 'Not configured';
+          ytDis.classList.add('hidden');
+        }
+
+        const ttBadge = document.getElementById('ttConnBadge');
+        const ttDis = document.getElementById('ttDisconnectBtn');
+        if (st.tiktok.connected) {
+          ttBadge.className = 'text-xs text-neon font-semibold';
+          ttBadge.innerText = `Connected: ${st.tiktok.display_name || 'TikTok'}`;
+          ttDis.classList.remove('hidden');
+        } else {
+          ttBadge.className = 'text-xs text-gray-400';
+          ttBadge.innerText = st.tiktok.configured ? 'Keys saved (click Connect)' : 'Not configured';
+          ttDis.classList.add('hidden');
+        }
+      } catch (e) {}
+    }
+
+    function openSocialModal() {
+      document.getElementById('ytRedirectUri').innerText = `${window.location.origin}/api/social/youtube/callback`;
+      document.getElementById('ttRedirectUri').innerText = `${window.location.origin}/api/social/tiktok/callback`;
+      refreshSocialStatus();
+      document.getElementById('socialModal').classList.remove('hidden');
+    }
+
+    function closeSocialModal() {
+      document.getElementById('socialModal').classList.add('hidden');
+    }
+
+    async function saveSocialCredsOnly() {
+      await fetch('/api/social/config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          google_client_id: document.getElementById('googleClientId').value,
+          google_client_secret: document.getElementById('googleClientSecret').value,
+          tiktok_client_key: document.getElementById('tiktokClientKey').value,
+          tiktok_client_secret: document.getElementById('tiktokClientSecret').value
+        })
+      });
+      await refreshSocialStatus();
+      alert('OAuth credentials saved.');
+    }
+
+    async function saveAndConnect(platform) {
+      await fetch('/api/social/config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          google_client_id: document.getElementById('googleClientId').value,
+          google_client_secret: document.getElementById('googleClientSecret').value,
+          tiktok_client_key: document.getElementById('tiktokClientKey').value,
+          tiktok_client_secret: document.getElementById('tiktokClientSecret').value
+        })
+      });
+      const url = platform === 'youtube'
+        ? '/api/social/youtube/auth'
+        : `/api/social/tiktok/auth?direct=${document.getElementById('ttDirectScope').checked ? 1 : 0}`;
+      window.open(url, 'socialOAuth', 'width=540,height=680');
+    }
+
+    async function disconnectSocial(platform) {
+      await fetch(`/api/social/disconnect/${platform}`, { method: 'POST' });
+      await refreshSocialStatus();
+    }
+
+    window.addEventListener('message', (e) => {
+      if (e.data && e.data.type === 'social_connected') refreshSocialStatus();
+    });
+    document.addEventListener('DOMContentLoaded', () => { refreshSocialStatus(); refreshLiveStatus(); });
+
+    let livePollTimer = null;
+
+    async function openLiveModal(preselectClipId = '') {
+      document.getElementById('liveModal').classList.remove('hidden');
+      const res = await fetch('/api/history');
+      const data = await res.json();
+      const picker = document.getElementById('liveClipsPicker');
+      const doneClips = (data.clips || []).filter(c => c.status === 'done');
+      picker.innerHTML = doneClips.length ? '' : '<p class="text-gray-500">Export at least one clip first.</p>';
+
+      doneClips.forEach((c, idx) => {
+        const checked = preselectClipId ? (c.clip_id === preselectClipId) : (idx === 0);
+        const label = document.createElement('label');
+        label.className = 'flex items-center gap-2 text-gray-200 cursor-pointer';
+        label.innerHTML = `
+          <input type="checkbox" class="live-clip-cb accent-[#00ffa3]" value="${c.clip_id}" ${checked ? 'checked' : ''} />
+          <span class="truncate">${c.title} (${fmtTime(c.start)}–${fmtTime(c.end)} • ${c.aspect_mode})</span>`;
+        picker.appendChild(label);
+      });
+
+      await refreshLiveStatus();
+      if (livePollTimer) clearInterval(livePollTimer);
+      livePollTimer = setInterval(refreshLiveStatus, 2000);
+    }
+
+    function closeLiveModal() {
+      document.getElementById('liveModal').classList.add('hidden');
+      if (livePollTimer) { clearInterval(livePollTimer); livePollTimer = null; }
+    }
+
+    function selectAllLiveClips() {
+      document.querySelectorAll('.live-clip-cb').forEach(cb => { cb.checked = true; });
+    }
+
+    async function startLiveStream() {
+      const clipIds = Array.from(document.querySelectorAll('.live-clip-cb:checked')).map(cb => cb.value);
+      const rtmpUrl = document.getElementById('liveRtmpUrl').value.trim();
+      const streamKey = document.getElementById('liveStreamKey').value.trim();
+      if (!rtmpUrl || !streamKey) return alert('Enter both RTMP Server URL and Stream Key.');
+      if (!clipIds.length) return alert('Select at least one exported clip.');
+
+      const res = await fetch('/api/stream/start', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          rtmp_url: rtmpUrl,
+          stream_key: streamKey,
+          clip_ids: clipIds,
+          loop_stream: document.getElementById('liveLoop').checked,
+          bitrate_kbps: parseInt(document.getElementById('liveBitrate').value, 10) || 2500
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) return alert(data.detail || 'Failed to start stream');
+      await refreshLiveStatus();
+    }
+
+    async function stopLiveStream() {
+      await fetch('/api/stream/stop', { method: 'POST' });
+      await refreshLiveStatus();
+    }
+
+    async function refreshLiveStatus() {
+      try {
+        const res = await fetch('/api/stream/status');
+        if (!res.ok) return;
+        const st = await res.json();
+        const navLbl = document.getElementById('liveNavLabel');
+        const txt = document.getElementById('liveStatusText');
+        const up = document.getElementById('liveUptimeText');
+        if (st.running) {
+          if (navLbl) navLbl.innerText = 'LIVE ON';
+          if (txt) {
+            txt.className = 'text-red-400 font-bold';
+            txt.innerText = `LIVE (${st.clip_count} clip${st.clip_count === 1 ? '' : 's'} → ${st.rtmp_server})`;
+          }
+          if (up) up.innerText = fmtTime(st.uptime_sec);
+        } else if (st.status === 'error') {
+          if (navLbl) navLbl.innerText = 'Go Live';
+          if (txt) {
+            txt.className = 'text-red-400';
+            txt.innerText = `Error: ${st.last_error || 'Stream disconnected'}`;
+          }
+          if (up) up.innerText = '';
+        } else {
+          if (navLbl) navLbl.innerText = 'Go Live';
+          if (txt) {
+            txt.className = 'text-gray-300';
+            txt.innerText = `Status: ${st.status}`;
+          }
+          if (up) up.innerText = '';
+        }
+      } catch (e) {}
+    }
+
+    async function toggleHistory() {
+      const box = document.getElementById('historyBox');
+      box.classList.toggle('hidden');
+      if (box.classList.contains('hidden')) return;
+
+      const res = await fetch('/api/history');
+      const data = await res.json();
+
+      const hj = document.getElementById('historyJobs');
+      hj.innerHTML = data.jobs.length ? '' : '<p class="text-gray-500">No loaded videos yet.</p>';
+      data.jobs.forEach(j => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'w-full text-left bg-[#0f1014] hover:border-neon border border-gray-800 rounded-lg p-2.5 flex items-center justify-between';
+        b.onclick = () => { toggleHistory(); startJobPolling(j.job_id); };
+        b.innerHTML = `<span class="text-white font-medium truncate pr-2">${j.title}</span><span class="text-neon">${j.status}</span>`;
+        hj.appendChild(b);
+      });
+
+      const hc = document.getElementById('historyClips');
+      hc.innerHTML = data.clips.length ? '' : '<p class="text-gray-500">No clips exported yet.</p>';
+      data.clips.forEach(c => {
+        if (c.status !== 'done') return;
+        const a = document.createElement('a');
+        a.href = `${c.download_url}?download=1`;
+        a.className = 'block bg-[#0f1014] hover:border-neon border border-gray-800 rounded-lg p-2.5 flex items-center justify-between';
+        a.innerHTML = `<span class="text-white truncate pr-2">${c.title} (${fmtTime(c.start)}–${fmtTime(c.end)})</span><span class="text-neon">${c.size_mb} MB ↓</span>`;
+        hc.appendChild(a);
+      });
+    }
+  </script>
+</body>
+</html>

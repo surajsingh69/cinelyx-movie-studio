@@ -1,0 +1,436 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE html>
+<html b:version='2' class='v2' expr:dir='data:blog.languageDirection' xmlns='http://www.w3.org/1999/xhtml' xmlns:b='http://www.google.com/2005/gml/b' xmlns:data='http://www.google.com/2005/gml/data' xmlns:expr='http://www.google.com/2005/gml/expr'>
+<head>
+  <meta content='f685115e2a682cd2f5e738dc343175b0' name='monetag'/>
+  <script async='async' data-cfasync='false' data-zone='316247' src='https://quge5.com/88/tag.min.js'/>
+    <meta charset='UTF-8'/>
+    <meta content='width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no' name='viewport'/>
+    
+    <b:if cond='data:blog.pageType == &quot;index&quot;'>
+        <title>Filmyzilla Official - Download Bollywood, Hollywood &amp; South Movies HD</title>
+    <b:else/>
+        <title><data:blog.pageName/> Download | Filmyzilla 2026</title>
+    </b:if>
+
+    <meta content='Filmyzilla 2026: Download latest Bollywood, Hollywood Hindi Dubbed, South Indian movies in 480p, 720p, 1080p. Official Filmyzilla high-speed streaming links without ads.' name='description'/>
+    <meta content='filmyzilla, filmyzilla com, filmyzilla movie download, filmyzilla bollywood 2026, south movie hindi dubbed download, vega movies filmyzilla, filmyzilla 4k download, filmyzilla web series, filmyzilla org, filmyzilla hollywood hindi' name='keywords'/>
+    
+    <meta content='index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1' name='robots'/>
+    <link expr:href='data:blog.url.canonical' rel='canonical'/>
+    <meta content='India' name='geo.placename'/>
+    <meta content='IN' name='geo.region'/>
+    <meta content='en_IN' property='og:locale'/>
+
+    <meta content='Filmyzilla Official - Free HD Movie Downloads' property='og:title'/>
+    <meta content='Direct download links for latest Movies &amp; Web Series. 100% Free &amp; Fast.' property='og:description'/>
+    <meta content='website' property='og:type'/>
+
+    <script src='https://cdn.tailwindcss.com'/>
+    <link href='https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css' rel='stylesheet'/>
+
+    <b:skin><![CDATA[/* Custom Theme */]]></b:skin>
+
+    <style>
+        /*<![CDATA[*/
+        @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;700&display=swap');
+        body { font-family: 'Outfit', sans-serif; background-color: #0f1014; color: #fff; display: flex; flex-direction: column; min-height: 100vh; }
+        .glass { background: rgba(255, 255, 255, 0.05); backdrop-filter: blur(10px); border: 1px solid rgba(255, 255, 255, 0.1); }
+        .glass-header { background: rgba(15, 16, 20, 0.95); backdrop-filter: blur(20px); border-bottom: 1px solid rgba(255, 255, 255, 0.05); }
+        .text-neon { color: #00ffa3; text-shadow: 0 0 10px rgba(0, 255, 163, 0.5); }
+        .bg-neon { background: #00ffa3; box-shadow: 0 0 20px rgba(0, 255, 163, 0.3); }
+        .movie-card { transition: transform 0.3s ease; }
+        .movie-card:hover { transform: translateY(-5px); }
+        .play-overlay { opacity: 0; transition: opacity 0.3s ease; }
+        .movie-card:hover .play-overlay { opacity: 1; }
+        
+        /* Custom Loader */
+        .scan-line { width: 100%; height: 2px; background: #00ffa3; position: absolute; animation: scan 2s linear infinite; box-shadow: 0 0 10px #00ffa3; }
+        @keyframes scan { 0% { top: 0%; opacity: 0; } 50% { opacity: 1; } 100% { top: 100%; opacity: 0; } }
+        
+        .server-btn { transition: all 0.2s; border: 1px solid rgba(255,255,255,0.1); }
+        .server-btn:hover, .server-btn.active { background: #00ffa3; color: #000; border-color: #00ffa3; box-shadow: 0 0 15px rgba(0,255,163,0.4); }
+        
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #0f1014; }
+        ::-webkit-scrollbar-thumb { background: #333; border-radius: 4px; }
+        
+        main { flex: 1; }
+        footer { margin-top: auto; z-index: 10; background: #0a0b0e; border-top: 1px solid #1f2937; }
+        
+        /* Ad Container Fixes */
+        .ad-container { display: flex; justify-content: center; margin: 20px 0; overflow: hidden; width: 100%; }
+        /*]]>*/
+    </style>
+
+    <script type='application/ld+json'>
+    //<![CDATA[
+    [
+        {
+            "@context": "https://schema.org",
+            "@type": "WebApplication",
+            "name": "Filmyzilla Movie Downloader",
+            "url": "https://cinelyx.blogspot.com",
+            "applicationCategory": "EntertainmentApplication",
+            "operatingSystem": "All",
+            "description": "Download latest Bollywood, Hollywood, and South Indian movies in HD via Filmyzilla servers.",
+            "offers": { "@type": "Offer", "price": "0", "priceCurrency": "INR" }
+        }
+    ]
+    //]]>
+    </script>
+</head>
+<body class='bg-[#0f1014] text-gray-200'>
+
+    <b:section class='hidden' id='fix_xml_errors' showaddelement='no'/>
+
+    <nav class='fixed top-0 w-full z-50 glass-header px-4 py-3'>
+        <div class='max-w-7xl mx-auto flex justify-between items-center'>
+            <div class='flex items-center gap-2 cursor-pointer' onclick='window.location.reload()'>
+                <i class='fas fa-film text-3xl text-neon'/>
+                <span class='text-xl font-bold tracking-wide text-white'>Filmy<span class='text-neon'>zilla</span></span>
+            </div>
+            
+            <div class='hidden md:flex gap-6 text-sm font-medium'>
+                <a class='hover:text-neon transition' href='https://cinelyx.blogspot.com/' onclick='loadHome(); return false;'>Home</a>
+                <a class='hover:text-neon transition' href='#' onclick='filterType(&quot;movie&quot;); return false;'>Movies</a>
+                <a class='hover:text-neon transition' href='#' onclick='filterType(&quot;tv&quot;); return false;'>Web Series</a>
+                <a class='hover:text-neon transition text-blue-400' href='YOUR_TELEGRAM_LINK'>Telegram Group</a>
+            </div>
+
+            <div class='flex items-center gap-3'>
+                <div class='relative'>
+                    <input class='bg-[#1a1c24] border border-gray-700 rounded-full py-1.5 px-4 text-sm focus:outline-none focus:border-neon w-32 md:w-64 transition-all' id='searchInput' placeholder='Search Filmyzilla...' type='text'/>
+                    <i class='fas fa-search absolute right-3 top-2 text-gray-500'/>
+                </div>
+                <button class='bg-[#1a1c24] hover:border-neon hover:text-neon border border-gray-700 rounded-full px-3 py-1.5 text-xs md:text-sm font-medium transition flex items-center gap-1.5' onclick='openSettings()' title='Language &amp; Player Settings' type='button'>
+                    <i class='fas fa-cog text-neon'/>
+                    <span class='hidden sm:inline' id='navLangLabel'>Settings</span>
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <main class='pt-20 pb-10' id='appContent'>
+        
+
+        <div class='max-w-7xl mx-auto px-4'>
+            <div class='flex justify-between items-center mb-6'>
+                <h2 class='text-2xl font-bold text-white border-l-4 border-neon pl-3' id='sectionTitle'>Latest Uploads</h2>
+                <div class='flex gap-2'>
+                    <button class='bg-[#1a1c24] hover:bg-[#252833] px-4 py-1.5 rounded-full text-sm transition' onclick='filterType(&quot;movie&quot;)'>Movies</button>
+                    <button class='bg-[#1a1c24] hover:bg-[#252833] px-4 py-1.5 rounded-full text-sm transition' onclick='filterType(&quot;tv&quot;)'>Series</button>
+                </div>
+            </div>
+
+            <div class='grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-4 md:gap-6' id='contentGrid'>
+                </div>
+            
+            <div class='flex justify-center py-20 hidden' id='mainLoader'>
+                <div class='w-12 h-12 border-4 border-neon border-t-transparent rounded-full animate-spin'/>
+            </div>
+
+            <div class='text-center mt-12 mb-12'>
+                <button class='bg-[#1a1c24] border border-gray-700 text-white px-8 py-3 rounded-full hover:border-neon hover:text-neon transition' id='loadMoreBtn' onclick='loadMore()'>Load More</button>
+            </div>
+        </div>
+        
+    </main>
+
+    <div class='fixed inset-0 z-[100] bg-black/95 hidden overflow-y-auto backdrop-blur-sm' id='playerModal'>
+        <div class='min-h-screen px-4 text-center'>
+            <div class='inline-block w-full max-w-5xl my-8 text-left align-middle transition-all transform bg-[#0f1014] shadow-2xl rounded-2xl border border-gray-800 relative'>
+                
+                <button class='absolute -top-4 -right-4 bg-red-600 text-white w-8 h-8 rounded-full shadow-lg hover:bg-red-700 z-50' onclick='closeModal()'>
+                    <i class='fas fa-times'/>
+                </button>
+
+                <div class='grid md:grid-cols-3'>
+                    <div class='p-6 md:border-r border-gray-800 bg-[#15171e]'>
+                        <img class='w-full rounded-lg shadow-lg mb-4' id='mPoster' src=''/>
+                        <h2 class='text-2xl font-bold text-white mb-2' id='mTitle'>Title</h2>
+                        <div class='flex gap-2 mb-4 text-xs font-bold'>
+                            <span class='bg-yellow-500 text-black px-2 py-0.5 rounded' id='mRating'>IMDB 8.5</span>
+                            <span class='bg-gray-700 text-white px-2 py-0.5 rounded' id='mYear'>2024</span>
+                        </div>
+                        <p class='text-gray-400 text-sm leading-relaxed mb-4 line-clamp-4' id='mPlot'>...</p>
+                        
+                        <button class='w-full bg-red-600 hover:bg-red-700 text-white py-2 rounded mb-4 font-bold flex items-center justify-center gap-2' id='trailerBtn' onclick='playTrailer()'>
+                            <i class='fab fa-youtube'/> Watch Trailer
+                        </button>
+                    </div>
+
+                    <div class='md:col-span-2 p-6'>
+                        
+                        <div class='hidden mb-6' id='tvSelectors'>
+                            <div class='flex gap-4'>
+                                <select class='bg-[#1a1c24] text-white border border-gray-700 rounded px-4 py-2 w-1/2 focus:border-neon outline-none' id='seasonSelect' onchange='loadEpisodes(this.value)'>
+                                    <option>Select Season</option>
+                                </select>
+                                <select class='bg-[#1a1c24] text-white border border-gray-700 rounded px-4 py-2 w-1/2 focus:border-neon outline-none' id='episodeSelect' onchange='selectEpisode(this.value)'>
+                                    <option>Select Episode</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class='aspect-video bg-black rounded-xl overflow-hidden relative border border-gray-800 group' id='playerContainer'>
+                            
+                            <iframe allow='autoplay; encrypted-media; picture-in-picture; fullscreen *' allowfullscreen='allowfullscreen' class='w-full h-full hidden' frameborder='0' id='videoFrame' mozallowfullscreen='true' src='' webkitallowfullscreen='true'/>
+                            
+                            <iframe allow='autoplay; encrypted-media; picture-in-picture; fullscreen *' allowfullscreen='allowfullscreen' class='w-full h-full hidden' frameborder='0' id='trailerFrame' mozallowfullscreen='true' src='' webkitallowfullscreen='true'/>
+
+                            <div class='absolute inset-0 flex items-center justify-center cursor-pointer bg-[url(&quot;https://i.imgur.com/K3wM8k2.jpg&quot;)] bg-cover' id='fakePlayer' onclick='triggerMoneyLoop()'>
+                                <div class='w-16 h-16 bg-neon/90 rounded-full flex items-center justify-center shadow-[0_0_30px_rgba(0,255,163,0.5)] group-hover:scale-110 transition'>
+                                    <i class='fas fa-play text-black text-2xl ml-1'/>
+                                </div>
+                                <p class='absolute bottom-10 text-white font-bold text-shadow'>Click to Load Server</p>
+                            </div>
+
+                            <div class='absolute inset-0 bg-[#0f1014] z-20 flex flex-col items-center justify-center hidden' id='timerOverlay'>
+                                <div class='scan-line'/>
+                                <i class='fas fa-server text-4xl text-neon mb-4 animate-pulse'/>
+                                <h3 class='text-xl font-bold text-white mb-2'>Connecting to Secure Server</h3>
+                                <p class='text-gray-400 text-sm mb-4'>Verifying connection... Please wait</p>
+                                <div class='text-4xl font-bold text-neon' id='timerCount'>15</div>
+                                <p class='text-xs text-gray-500 mt-2'>Do not close window</p>
+                            </div>
+
+                            <button class='absolute top-3 right-3 z-30 bg-black/75 hover:bg-neon hover:text-black text-white border border-white/20 text-xs font-bold px-3 py-1.5 rounded-lg backdrop-blur-sm transition flex items-center gap-1.5' id='fsToggleBtn' onclick='toggleFullscreen()' type='button'>
+                                <i class='fas fa-expand' id='fsToggleIcon'/> <span id='fsToggleText'>Fullscreen</span>
+                            </button>
+                        </div>
+
+                        <div class='mt-6'>
+                            <div class='flex flex-wrap items-center justify-between gap-2 mb-3'>
+                                <h3 class='text-sm font-bold text-gray-400 uppercase tracking-wider'>Select Streaming Server</h3>
+                                <button class='bg-[#1a1c24] hover:border-neon hover:text-neon border border-gray-700 text-xs font-bold px-3 py-1.5 rounded-lg transition flex items-center gap-1.5' onclick='openSettings()' type='button'>
+                                    <i class='fas fa-cog text-neon'/> <span id='playerLangLabel'>Settings: Auto</span>
+                                </button>
+                            </div>
+                            <div class='grid grid-cols-2 md:grid-cols-3 gap-3' id='serverList'>
+                                </div>
+                            <p class='mt-3 text-xs text-gray-400 bg-[#15171e] border border-gray-800 rounded-lg px-3 py-2 flex items-start gap-2'>
+                                <i class='fas fa-closed-captioning text-neon mt-0.5'/>
+                                <span><strong class='text-gray-200'>Subtitles out of sync?</strong> Try another subtitle variant in the player&#39;s CC menu, adjust Subtitle Delay (+/-) in player settings, or switch to another server above.</span>
+                            </p>
+                        </div>
+
+                        <div class='mt-6 p-4 bg-blue-600/10 border border-blue-500/30 rounded-xl flex items-center justify-between'>
+                            <div>
+                                <p class='text-white font-bold text-sm'>Buffering or Link Broken?</p>
+                                <p class='text-blue-400 text-xs'>Get Direct 4K Files on Telegram</p>
+                            </div>
+                            <a class='bg-blue-600 hover:bg-blue-500 text-white px-6 py-2 rounded-full text-sm font-bold shadow-lg shadow-blue-600/20 transition' href='YOUR_TELEGRAM_LINK' target='_blank'>
+                                <i class='fab fa-telegram-plane mr-2'/> Join Channel
+                            </a>
+                        </div>
+
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class='fixed inset-0 z-[120] bg-black/80 hidden p-4 backdrop-blur-sm overflow-y-auto' id='settingsModal'>
+        <div class='min-h-full flex items-center justify-center'>
+        <div class='w-full max-w-md bg-[#15171e] border border-gray-800 rounded-2xl shadow-2xl p-6 relative'>
+            <button class='absolute top-4 right-4 text-gray-400 hover:text-white' onclick='closeSettings()' type='button'>
+                <i class='fas fa-times text-lg'/>
+            </button>
+            <div class='flex items-center gap-2 mb-4'>
+                <i class='fas fa-cog text-neon text-xl'/>
+                <h3 class='text-lg font-bold text-white'>Player &amp; Language Settings</h3>
+            </div>
+
+            <div class='space-y-4'>
+                <div>
+                    <label class='block text-xs font-bold text-gray-400 uppercase tracking-wider mb-2' for='prefLangSelect'>Preferred Language</label>
+                    <select class='w-full bg-[#1a1c24] border border-gray-700 text-white rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-neon' id='prefLangSelect'>
+                        <option value=''>Auto / Original</option>
+                        <option value='hi'>Hindi (हिन्दी)</option>
+                        <option value='en'>English</option>
+                        <option value='ta'>Tamil (தமிழ்)</option>
+                        <option value='te'>Telugu (తెలుగు)</option>
+                        <option value='ml'>Malayalam (മലയാളം)</option>
+                        <option value='kn'>Kannada (ಕನ್ನಡ)</option>
+                        <option value='ko'>Korean (한국어)</option>
+                        <option value='ja'>Japanese (日本語)</option>
+                        <option value='es'>Spanish (Español)</option>
+                        <option value='fr'>French (Français)</option>
+                        <option value='ar'>Arabic (العربية)</option>
+                    </select>
+                </div>
+
+                <label class='flex items-center gap-3 bg-[#1a1c24] border border-gray-800 rounded-xl p-3 cursor-pointer'>
+                    <input class='accent-[#00ffa3] w-4 h-4' id='filterCatalogToggle' type='checkbox'/>
+                    <span class='text-sm text-gray-300'>Also filter homepage catalog by this language</span>
+                </label>
+
+                <p class='text-xs text-gray-400 leading-relaxed'>
+                    Selecting a preferred language automatically prioritizes Multi-Audio servers and applies default subtitle/language hints where supported. For dubbed audio tracks inside a video, use the audio/gear icon inside <span class='text-neon font-semibold'>Multi-Audio</span> or <span class='text-neon font-semibold'>AutoEmbed</span>.
+                </p>
+
+                <div class='flex justify-end gap-2 pt-2'>
+                    <button class='px-4 py-2 rounded-xl bg-[#1a1c24] hover:bg-[#252833] text-gray-300 text-sm font-medium transition' onclick='closeSettings()' type='button'>Cancel</button>
+                    <button class='px-5 py-2 rounded-xl bg-neon text-black text-sm font-bold hover:opacity-90 transition' onclick='saveSettings()' type='button'>Save &amp; Apply</button>
+                </div>
+            </div>
+        </div>
+        </div>
+    </div>
+
+    <footer class='bg-[#0a0b0e] border-t border-gray-800 py-12'>
+        <div class='max-w-7xl mx-auto px-4 text-center'>
+            <h2 class='text-2xl font-bold text-white mb-4'>Filmy<span class='text-neon'>zilla</span></h2>
+            <div class='flex justify-center gap-6 mb-8 text-sm text-gray-400'>
+                <a class='hover:text-neon' href='/p/dmca.html'>DMCA</a>
+                <a class='hover:text-neon' href='/p/privacy.html'>Privacy</a>
+                <a class='hover:text-neon' href='/p/terms.html'>Terms</a>
+                <a class='hover:text-neon' href='/p/contact.html'>Contact</a>
+            </div>
+            <p class='text-gray-600 text-xs'>
+                This site does not store any files on its server. All contents are provided by non-affiliated third parties.
+            </p>
+        </div>
+    </footer>
+
+    <script>
+    //<![CDATA[
+    const API_BASE = 'https://cinelyx-api.surajjsingh0111.workers.dev'; 
+    const IMG_BASE = 'https://image.tmdb.org/t/p/w500';
+    const LANG_LABELS = { '': 'Auto', hi: 'Hindi', en: 'English', ta: 'Tamil', te: 'Telugu', ml: 'Malayalam', kn: 'Kannada', ko: 'Korean', ja: 'Japanese', es: 'Spanish', fr: 'French', ar: 'Arabic' };
+    let currentPage = 1; let currentType = 'movie'; let currentLang = ''; let preferredLang = ''; let filterCatalogByLang = false; let activeId = null; let activeSeason = 1; let activeEpisode = 1; let currentTrailerKey = null; let activeServerUrl = null; let activeCountdown = null;
+    
+    document.addEventListener('DOMContentLoaded', () => { initSettings(); loadHome(); setupSearch(); });
+    function initSettings() {
+        try {
+            preferredLang = localStorage.getItem('cinelyx_pref_lang') || '';
+            filterCatalogByLang = localStorage.getItem('cinelyx_filter_catalog') === '1';
+        } catch (e) {}
+        currentLang = filterCatalogByLang ? preferredLang : '';
+        syncSettingsUI();
+    }
+    function syncSettingsUI() {
+        const label = LANG_LABELS[preferredLang] || 'Auto';
+        const navEl = document.getElementById('navLangLabel');
+        const playerEl = document.getElementById('playerLangLabel');
+        if (navEl) navEl.innerText = preferredLang ? `Lang: ${label}` : 'Settings';
+        if (playerEl) playerEl.innerText = `Settings: ${label}`;
+    }
+    function openSettings() {
+        const select = document.getElementById('prefLangSelect');
+        const toggle = document.getElementById('filterCatalogToggle');
+        if (select) select.value = preferredLang;
+        if (toggle) toggle.checked = filterCatalogByLang;
+        document.getElementById('settingsModal').classList.remove('hidden');
+    }
+    function closeSettings() { document.getElementById('settingsModal').classList.add('hidden'); }
+    async function saveSettings() {
+        const select = document.getElementById('prefLangSelect');
+        const toggle = document.getElementById('filterCatalogToggle');
+        preferredLang = select ? select.value : '';
+        filterCatalogByLang = toggle ? toggle.checked : false;
+        try {
+            localStorage.setItem('cinelyx_pref_lang', preferredLang);
+            localStorage.setItem('cinelyx_filter_catalog', filterCatalogByLang ? '1' : '0');
+        } catch (e) {}
+        syncSettingsUI();
+        closeSettings();
+
+        const nextCatalogLang = filterCatalogByLang ? preferredLang : '';
+        if (nextCatalogLang !== currentLang) {
+            currentLang = nextCatalogLang;
+            currentPage = 1;
+            document.getElementById('contentGrid').innerHTML = '';
+            const label = LANG_LABELS[currentLang];
+            document.getElementById('sectionTitle').innerText = currentLang ? `${label} ${currentType === 'movie' ? 'Movies' : 'Web Series'}` : (currentType === 'movie' ? 'Popular Movies' : 'Trending Web Series');
+            fetchContent('discover');
+        }
+
+        const playerOpen = !document.getElementById('playerModal').classList.contains('hidden');
+        if (playerOpen && activeId) {
+            const wasPlaying = !document.getElementById('videoFrame').classList.contains('hidden');
+            await loadServers(activeId, currentType, activeSeason, activeEpisode);
+            if (wasPlaying) revealPlayer();
+        }
+    }
+    function loadHome() { currentPage = 1; currentLang = filterCatalogByLang ? preferredLang : ''; document.getElementById('contentGrid').innerHTML = ''; const label = LANG_LABELS[currentLang]; document.getElementById('sectionTitle').innerText = currentLang ? `${label} Trending` : 'Trending Now'; fetchContent('discover'); }
+    function filterType(type) { currentType = type; currentPage = 1; document.getElementById('contentGrid').innerHTML = ''; const label = LANG_LABELS[currentLang]; document.getElementById('sectionTitle').innerText = currentLang ? `${label} ${type === 'movie' ? 'Movies' : 'Web Series'}` : (type === 'movie' ? 'Popular Movies' : 'Trending Web Series'); fetchContent('discover'); }
+    async function fetchContent(action, query = '') {
+        const loader = document.getElementById('mainLoader'); loader.classList.remove('hidden');
+        let url = `${API_BASE}?action=${action}&page=${currentPage}&type=${currentType}`;
+        if (action === 'discover' && currentLang) url += `&lang=${encodeURIComponent(currentLang)}`;
+        if (query) url += `&query=${encodeURIComponent(query)}`;
+        try { const res = await fetch(url); const data = await res.json(); if (data.results) renderGrid(data.results); } catch (e) { console.error('Error:', e); } finally { loader.classList.add('hidden'); }
+    }
+    function renderGrid(items) {
+        const grid = document.getElementById('contentGrid');
+        items.forEach(item => {
+            if(!item.poster_path) return;
+            const title = item.title || item.name; const date = item.release_date || item.first_air_date || 'N/A'; const rating = item.vote_average ? item.vote_average.toFixed(1) : 'N/A';
+            const card = document.createElement('div'); card.className = 'movie-card bg-[#15171e] rounded-xl overflow-hidden cursor-pointer relative group border border-gray-800'; card.onclick = () => openModal(item.id, currentType);
+            card.innerHTML = `<div class="relative aspect-[2/3] overflow-hidden"><img src="${IMG_BASE}${item.poster_path}" class="w-full h-full object-cover group-hover:scale-110 transition duration-500" loading="lazy"><div class="absolute inset-0 bg-black/60 flex items-center justify-center play-overlay"><i class="fas fa-play-circle text-5xl text-neon drop-shadow-lg"></i></div><div class="absolute top-2 right-2 bg-neon text-black text-xs font-bold px-2 py-1 rounded">${rating}</div></div><div class="p-3"><h3 class="text-white font-bold truncate text-sm">${title}</h3><p class="text-gray-500 text-xs mt-1">${date.split('-')[0]}</p></div>`;
+            grid.appendChild(card);
+        });
+    }
+    function setupSearch() {
+        const input = document.getElementById('searchInput'); let timeout;
+        input.addEventListener('input', (e) => { clearTimeout(timeout); timeout = setTimeout(() => { const q = e.target.value; if(q.length > 2) { document.getElementById('contentGrid').innerHTML = ''; document.getElementById('sectionTitle').innerText = `Search: ${q}`; fetchContent('search', q); } }, 500); });
+    }
+    async function openModal(id, type) {
+        if (activeCountdown) { clearInterval(activeCountdown); activeCountdown = null; }
+        activeId = id; currentType = type; activeSeason = 1; activeEpisode = 1;
+        document.getElementById('fakePlayer').classList.remove('hidden'); document.getElementById('videoFrame').classList.add('hidden'); document.getElementById('videoFrame').src = ''; document.getElementById('trailerFrame').classList.add('hidden'); document.getElementById('trailerFrame').src = ''; document.getElementById('timerOverlay').classList.add('hidden'); document.getElementById('serverList').innerHTML = ''; document.getElementById('tvSelectors').classList.add('hidden');
+        const modal = document.getElementById('playerModal'); modal.classList.remove('hidden'); document.body.style.overflow = 'hidden'; 
+        const res = await fetch(`${API_BASE}?action=details&id=${id}&type=${type}`); const data = await res.json();
+        document.getElementById('mPoster').src = `${IMG_BASE}${data.poster_path}`; document.getElementById('mTitle').innerText = data.title || data.name; document.getElementById('mRating').innerText = `IMDB ${data.vote_average.toFixed(1)}`; document.getElementById('mYear').innerText = (data.release_date || data.first_air_date || '').split('-')[0]; document.getElementById('mPlot').innerText = data.overview ? data.overview : 'No overview available.';
+        currentTrailerKey = null; if(data.videos && data.videos.results) { const trailer = data.videos.results.find(v => v.type === 'Trailer' && v.site === 'YouTube'); if(trailer) currentTrailerKey = trailer.key; } document.getElementById('trailerBtn').style.display = currentTrailerKey ? 'flex' : 'none';
+        if (type === 'tv') { document.getElementById('tvSelectors').classList.remove('hidden'); loadSeasons(data.number_of_seasons); } else { loadServers(id, type); }
+    }
+    function closeModal() { if (activeCountdown) { clearInterval(activeCountdown); activeCountdown = null; } if (document.fullscreenElement || document.webkitFullscreenElement) { if (document.exitFullscreen) document.exitFullscreen().catch(() => {}); else if (document.webkitExitFullscreen) document.webkitExitFullscreen(); } document.getElementById('playerModal').classList.add('hidden'); document.getElementById('videoFrame').src = ''; document.getElementById('trailerFrame').src = ''; document.body.style.overflow = 'auto'; }
+    function playTrailer() { if(!currentTrailerKey) return; if (activeCountdown) { clearInterval(activeCountdown); activeCountdown = null; } const frame = document.getElementById('trailerFrame'); document.getElementById('fakePlayer').classList.add('hidden'); document.getElementById('videoFrame').classList.add('hidden'); document.getElementById('timerOverlay').classList.add('hidden'); frame.classList.remove('hidden'); frame.src = `https://www.youtube.com/embed/${currentTrailerKey}?autoplay=1`; }
+    function loadSeasons(count) { const select = document.getElementById('seasonSelect'); select.innerHTML = '<option>Select Season</option>'; for(let i=1; i<=count; i++) { select.innerHTML += `<option value="${i}">Season ${i}</option>`; } select.value = 1; loadEpisodes(1); }
+    async function loadEpisodes(season) { activeSeason = season; activeEpisode = 1; const res = await fetch(`${API_BASE}?action=season_details&id=${activeId}&s=${season}`); const data = await res.json(); const select = document.getElementById('episodeSelect'); select.innerHTML = '<option>Select Episode</option>'; if(data.episodes) { data.episodes.forEach(ep => { select.innerHTML += `<option value="${ep.episode_number}">Ep ${ep.episode_number}: ${ep.name}</option>`; }); } loadServers(activeId, 'tv', season, 1); }
+    function selectEpisode(ep) { activeEpisode = ep; if (activeCountdown) { clearInterval(activeCountdown); activeCountdown = null; } loadServers(activeId, 'tv', activeSeason, ep); document.getElementById('fakePlayer').classList.remove('hidden'); document.getElementById('videoFrame').classList.add('hidden'); document.getElementById('videoFrame').src = ''; document.getElementById('timerOverlay').classList.add('hidden'); }
+    async function loadServers(id, type, s=1, e=1) {
+        let url = `${API_BASE}?action=stream_sources&id=${id}&type=${type}`; if(type === 'tv') url += `&s=${s}&e=${e}`;
+        if (preferredLang) url += `&lang=${encodeURIComponent(preferredLang)}`;
+        const res = await fetch(url); const data = await res.json(); const list = document.getElementById('serverList'); list.innerHTML = '';
+        if(data.servers) { activeServerUrl = data.servers[0].data; data.servers.forEach((server, index) => { const btn = document.createElement('div'); btn.className = `server-btn bg-[#1a1c24] p-3 rounded cursor-pointer flex flex-col items-center justify-center gap-1 ${index === 0 ? 'active' : ''}`; btn.innerHTML = `<span class="text-xl">${server.icon}</span><span class="text-xs font-bold text-gray-300">${server.label}</span>`; btn.dataset.url = server.data; btn.onclick = () => { document.querySelectorAll('.server-btn').forEach(b => b.classList.remove('active')); btn.classList.add('active'); activeServerUrl = server.data; triggerMoneyLoop(); }; list.appendChild(btn); }); }
+    }
+    function triggerMoneyLoop() {
+        if (activeCountdown) clearInterval(activeCountdown);
+        document.getElementById('fakePlayer').classList.add('hidden'); document.getElementById('trailerFrame').classList.add('hidden'); document.getElementById('trailerFrame').src = '';
+        const timerOverlay = document.getElementById('timerOverlay'); timerOverlay.classList.remove('hidden');
+        const timerCount = document.getElementById('timerCount'); let timeLeft = 15; timerCount.innerText = timeLeft;
+        activeCountdown = setInterval(() => { timeLeft--; timerCount.innerText = timeLeft; if (timeLeft <= 0) { clearInterval(activeCountdown); activeCountdown = null; revealPlayer(); } }, 1000);
+    }
+    function revealPlayer() {
+        document.getElementById('timerOverlay').classList.add('hidden'); const frame = document.getElementById('videoFrame');
+        if(activeServerUrl) { const decodedUrl = atob(activeServerUrl); if (decodedUrl.includes('godriveplayer.com')) { frame.referrerPolicy = "no-referrer"; } else { frame.referrerPolicy = "origin"; } frame.src = decodedUrl; frame.classList.remove('hidden'); }
+    }
+    function updateFullscreenBtn() {
+        const isFs = !!(document.fullscreenElement || document.webkitFullscreenElement);
+        const icon = document.getElementById('fsToggleIcon');
+        const text = document.getElementById('fsToggleText');
+        if (icon) icon.className = isFs ? 'fas fa-compress' : 'fas fa-expand';
+        if (text) text.innerText = isFs ? 'Exit Fullscreen' : 'Fullscreen';
+    }
+    document.addEventListener('fullscreenchange', updateFullscreenBtn);
+    document.addEventListener('webkitfullscreenchange', updateFullscreenBtn);
+    function toggleFullscreen() {
+        const container = document.getElementById('playerContainer');
+        if (!container) return;
+        if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+            if (container.requestFullscreen) container.requestFullscreen();
+            else if (container.webkitRequestFullscreen) container.webkitRequestFullscreen();
+        } else {
+            if (document.exitFullscreen) document.exitFullscreen();
+            else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+        }
+    }
+    function loadMore() { currentPage++; fetchContent('discover'); }
+    //]]>
+    </script>
+</body>
+</html>

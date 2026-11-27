@@ -1,0 +1,7 @@
+downloads/
+clips/
+jobs_state.json
+social_config.json
+__pycache__/
+*.pyc
+start.bat
