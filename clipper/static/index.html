@@ -363,66 +363,165 @@
   </div>
 
   <!-- Live Stream (TikTok / YouTube RTMP) Modal -->
-  <div id="liveModal" class="fixed inset-0 z-50 bg-black/80 hidden p-4 overflow-y-auto backdrop-blur-sm">
-    <div class="min-h-full flex items-center justify-center">
-      <div class="w-full max-w-xl bg-[#15171e] border border-gray-800 rounded-2xl p-6 space-y-4 relative">
+  <div id="liveModal" class="fixed inset-0 z-50 bg-black/85 hidden p-4 overflow-y-auto backdrop-blur-sm">
+    <div class="min-h-full flex items-center justify-center py-6">
+      <div class="w-full max-w-2xl bg-[#15171e] border border-gray-800 rounded-2xl p-6 space-y-4 relative shadow-2xl">
         <button onclick="closeLiveModal()" class="absolute top-4 right-4 text-gray-400 hover:text-white">
           <i class="fas fa-times text-lg"></i>
         </button>
 
-        <div>
-          <h3 class="text-lg font-bold text-white flex items-center gap-2">
-            <i class="fas fa-tower-broadcast text-red-500"></i> Live Stream Clips (TikTok / RTMP)
-          </h3>
-          <p class="text-xs text-gray-400 mt-1">
-            TikTok has no OAuth API for Live keys. If your account has TikTok LIVE Producer enabled, get your <strong>Server URL</strong> &amp; <strong>Stream Key</strong> from
-            <a href="https://livecenter.tiktok.com/producer" target="_blank" class="text-neon underline">livecenter.tiktok.com/producer</a> and paste them below.
-          </p>
+        <div class="flex items-start justify-between pr-8">
+          <div>
+            <h3 class="text-lg font-bold text-white flex items-center gap-2">
+              <i class="fas fa-tower-broadcast text-red-500 animate-pulse"></i> 24/7 Live Streamer (TikTok &amp; YouTube)
+            </h3>
+            <p class="text-xs text-gray-400 mt-0.5">
+              Stream highlight clips or entire movies live to TikTok to earn live diamonds and drive traffic to your website Monetag ads!
+            </p>
+          </div>
         </div>
 
         <div id="liveStatusBanner" class="bg-[#0f1014] border border-gray-800 rounded-xl p-3 text-xs flex items-center justify-between">
-          <span id="liveStatusText" class="text-gray-300">Status: Idle</span>
-          <span id="liveUptimeText" class="font-mono text-neon"></span>
+          <div class="flex items-center gap-2">
+            <span id="liveStatusDot" class="w-2.5 h-2.5 rounded-full bg-gray-500"></span>
+            <span id="liveStatusText" class="text-gray-300 font-medium">Status: Idle</span>
+          </div>
+          <span id="liveUptimeText" class="font-mono text-neon font-bold"></span>
         </div>
 
+        <!-- Source Selector Tabs -->
+        <div>
+          <label class="block text-xs font-bold text-gray-400 uppercase mb-2">Choose Broadcast Source</label>
+          <div class="grid grid-cols-3 gap-2">
+            <button type="button" onclick="setLiveSourceTab('clip')" id="tabBtn_clip" class="live-tab-btn py-2 px-3 rounded-xl border text-xs font-bold transition flex items-center justify-center gap-1.5 border-neon bg-neon/10 text-white">
+              <i class="fas fa-scissors text-neon"></i> Exported Clips
+            </button>
+            <button type="button" onclick="setLiveSourceTab('local_file')" id="tabBtn_local_file" class="live-tab-btn py-2 px-3 rounded-xl border border-gray-800 bg-[#0f1014] text-gray-400 hover:text-white text-xs font-bold transition flex items-center justify-center gap-1.5">
+              <i class="fas fa-film text-purple-400"></i> Local / Downloaded Movie
+            </button>
+            <button type="button" onclick="setLiveSourceTab('stream_url')" id="tabBtn_stream_url" class="live-tab-btn py-2 px-3 rounded-xl border border-gray-800 bg-[#0f1014] text-gray-400 hover:text-white text-xs font-bold transition flex items-center justify-center gap-1.5">
+              <i class="fas fa-globe text-blue-400"></i> Website / TMDB Movie
+            </button>
+          </div>
+        </div>
+
+        <!-- Tab 1: Exported Clips -->
+        <div id="tabPanel_clip" class="space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs text-gray-400">Select which clips to loop:</span>
+            <button type="button" onclick="selectAllLiveClips()" class="text-xs text-neon hover:underline font-semibold">Select All</button>
+          </div>
+          <div id="liveClipsPicker" class="max-h-36 overflow-y-auto bg-[#0f1014] border border-gray-800 rounded-xl p-2.5 space-y-1.5 text-xs"></div>
+        </div>
+
+        <!-- Tab 2: Local Video / Downloaded Full Movie -->
+        <div id="tabPanel_local_file" class="hidden space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs text-gray-400">Select a downloaded or local movie file on D: drive:</span>
+            <button type="button" onclick="loadLocalMediaFiles()" class="text-xs text-neon hover:underline font-semibold">
+              <i class="fas fa-rotate-right mr-1"></i> Refresh List
+            </button>
+          </div>
+          <div id="localFilesPicker" class="max-h-40 overflow-y-auto bg-[#0f1014] border border-gray-800 rounded-xl p-2.5 space-y-2 text-xs">
+            <p class="text-gray-500">Scanning local files on D: drive...</p>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-gray-400 mb-1">Or Enter Exact File Path on D: Drive</label>
+            <input id="customFilePath" type="text" placeholder="D:\faceless\movies\clipper\downloads\3286e56cdf.mp4"
+              class="w-full bg-[#0f1014] border border-gray-700 rounded-lg px-3 py-2 text-xs text-white focus:border-neon outline-none" />
+          </div>
+        </div>
+
+        <!-- Tab 3: Website / TMDB Movie Stream -->
+        <div id="tabPanel_stream_url" class="hidden space-y-3">
+          <div>
+            <label class="block text-xs font-semibold text-gray-400 mb-1">Search Movie on Website / TMDB</label>
+            <div class="flex gap-2">
+              <input id="liveTmdbSearchInput" type="text" placeholder="Search movie title (e.g., Inception, Interstellar)..."
+                class="flex-1 bg-[#0f1014] border border-gray-700 rounded-lg px-3 py-2 text-xs text-white focus:border-neon outline-none" />
+              <button type="button" onclick="searchLiveTmdb()" class="bg-[#1a1c24] hover:border-neon border border-gray-700 text-neon px-3 py-2 rounded-lg text-xs font-bold transition">
+                <i class="fas fa-search mr-1"></i> Search
+              </button>
+            </div>
+            <div id="liveTmdbResults" class="mt-2 max-h-36 overflow-y-auto space-y-1.5 hidden bg-[#0f1014] border border-gray-800 rounded-xl p-2 text-xs"></div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-gray-400 mb-1">Direct Stream URL or Worker Stream</label>
+            <input id="liveStreamUrlInput" type="text" placeholder="https://cinelyx-api.surajjsingh0111.workers.dev/api/source?id=... or direct .mp4/.m3u8"
+              class="w-full bg-[#0f1014] border border-gray-700 rounded-lg px-3 py-2 text-xs text-white focus:border-neon outline-none font-mono" />
+          </div>
+        </div>
+
+        <!-- Dual Monetization & Layout Customization -->
+        <div class="bg-[#0f1014] border border-gray-800 rounded-xl p-3.5 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-neon uppercase flex items-center gap-1.5">
+              <i class="fas fa-coins text-yellow-400"></i> Dual Monetization Overlays (TikTok + Monetag)
+            </span>
+            <span class="text-[10px] text-gray-400 bg-gray-800 px-2 py-0.5 rounded">High Conversion</span>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3 text-xs">
+            <div>
+              <label class="block text-gray-400 mb-1">Stream Layout</label>
+              <select id="liveAspectMode" class="w-full bg-[#15171e] border border-gray-700 rounded-lg px-2.5 py-2 text-white outline-none">
+                <option value="9:16_branded">9:16 Vertical (Branded TikTok Live with CTA)</option>
+                <option value="9:16_blur">9:16 Vertical (Clean Blurred Background)</option>
+                <option value="16:9">16:9 Landscape (YouTube / Desktop Studio)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-gray-400 mb-1">Website URL (Links in Bio)</label>
+              <input id="liveWebsiteCta" type="text" value="cinelyx.blogspot.com"
+                class="w-full bg-[#15171e] border border-gray-700 rounded-lg px-2.5 py-2 text-white focus:border-neon outline-none" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3 text-xs">
+            <div>
+              <label class="block text-gray-400 mb-1">Top Badge / Title</label>
+              <input id="liveTopBanner" type="text" value="🔴 LIVE: FULL MOVIE STREAM"
+                class="w-full bg-[#15171e] border border-gray-700 rounded-lg px-2.5 py-2 text-white focus:border-neon outline-none" />
+            </div>
+            <div>
+              <label class="block text-gray-400 mb-1">Bottom CTA Callout</label>
+              <input id="liveBottomCta" type="text" value="🍿 WATCH IN 4K &amp; DUAL AUDIO"
+                class="w-full bg-[#15171e] border border-gray-700 rounded-lg px-2.5 py-2 text-white focus:border-neon outline-none" />
+            </div>
+          </div>
+        </div>
+
+        <!-- RTMP Settings -->
         <div class="space-y-2.5">
           <div>
-            <label class="block text-xs font-bold text-gray-400 uppercase mb-1">RTMP Server URL</label>
-            <input id="liveRtmpUrl" type="text" placeholder="rtmp://push-rtmp-...tiktok.com/live/"
-              class="w-full bg-[#0f1014] border border-gray-700 rounded-lg px-3 py-2 text-xs text-white focus:border-neon outline-none" />
+            <label class="block text-xs font-bold text-gray-400 uppercase mb-1">TikTok / YouTube RTMP Server URL</label>
+            <input id="liveRtmpUrl" type="text" placeholder="rtmps://live-push.tiktok.com/live/ or rtmp://a.rtmp.youtube.com/live2"
+              class="w-full bg-[#0f1014] border border-gray-700 rounded-lg px-3 py-2 text-xs text-white focus:border-neon outline-none font-mono" />
           </div>
           <div>
             <label class="block text-xs font-bold text-gray-400 uppercase mb-1">Stream Key</label>
             <input id="liveStreamKey" type="password" placeholder="Paste your Stream Key"
-              class="w-full bg-[#0f1014] border border-gray-700 rounded-lg px-3 py-2 text-xs text-white focus:border-neon outline-none" />
+              class="w-full bg-[#0f1014] border border-gray-700 rounded-lg px-3 py-2 text-xs text-white focus:border-neon outline-none font-mono" />
           </div>
         </div>
 
         <div class="grid grid-cols-2 gap-3 text-xs">
           <label class="flex items-center gap-2 bg-[#0f1014] border border-gray-800 rounded-lg px-3 py-2 cursor-pointer text-gray-200">
             <input id="liveLoop" type="checkbox" checked class="accent-[#00ffa3]" />
-            <span>Loop clips continuously</span>
+            <span>Loop 24/7 continuously</span>
           </label>
           <select id="liveBitrate" class="bg-[#0f1014] border border-gray-700 rounded-lg px-3 py-2 text-white outline-none">
-            <option value="2500">2500 kbps (TikTok Recommended)</option>
-            <option value="4000">4000 kbps (High Quality)</option>
-            <option value="1800">1800 kbps (Low Bandwidth)</option>
+            <option value="2500">2500 kbps (TikTok Live Recommended)</option>
+            <option value="4000">4000 kbps (1080p High Quality)</option>
+            <option value="1800">1800 kbps (Low Bandwidth Economy)</option>
           </select>
         </div>
 
-        <div>
-          <div class="flex items-center justify-between mb-1.5">
-            <label class="text-xs font-bold text-gray-400 uppercase">Select Exported Clips to Stream</label>
-            <button type="button" onclick="selectAllLiveClips()" class="text-xs text-neon hover:underline">Select All</button>
-          </div>
-          <div id="liveClipsPicker" class="max-h-40 overflow-y-auto bg-[#0f1014] border border-gray-800 rounded-xl p-2.5 space-y-1.5 text-xs"></div>
-        </div>
-
-        <div class="flex gap-2 pt-1">
-          <button type="button" onclick="startLiveStream()" class="flex-1 bg-red-600 hover:bg-red-500 text-white font-bold py-2.5 rounded-xl text-sm transition">
-            <i class="fas fa-play mr-1.5"></i> Start Live Stream
+        <div class="flex gap-2 pt-2">
+          <button type="button" onclick="startLiveStream()" class="flex-1 bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500 text-white font-bold py-3 rounded-xl text-sm transition shadow-lg shadow-red-900/40 flex items-center justify-center gap-2">
+            <i class="fas fa-play"></i> Start 24/7 Live Stream
           </button>
-          <button type="button" onclick="stopLiveStream()" class="bg-[#1a1c24] hover:border-red-500 border border-gray-700 text-gray-200 font-bold px-5 py-2.5 rounded-xl text-sm transition">
+          <button type="button" onclick="stopLiveStream()" class="bg-[#1a1c24] hover:border-red-500 border border-gray-700 text-gray-200 font-bold px-6 py-3 rounded-xl text-sm transition">
             <i class="fas fa-stop mr-1.5"></i> Stop
           </button>
         </div>
@@ -949,6 +1048,107 @@
 
     let livePollTimer = null;
 
+    let currentLiveTab = 'clip';
+    let selectedLocalFilePath = '';
+
+    function setLiveSourceTab(tab) {
+      currentLiveTab = tab;
+      ['clip', 'local_file', 'stream_url'].forEach(t => {
+        const btn = document.getElementById('tabBtn_' + t);
+        const pnl = document.getElementById('tabPanel_' + t);
+        if (t === tab) {
+          btn.className = 'live-tab-btn py-2 px-3 rounded-xl border text-xs font-bold transition flex items-center justify-center gap-1.5 border-neon bg-neon/10 text-white';
+          pnl.classList.remove('hidden');
+        } else {
+          btn.className = 'live-tab-btn py-2 px-3 rounded-xl border border-gray-800 bg-[#0f1014] text-gray-400 hover:text-white text-xs font-bold transition flex items-center justify-center gap-1.5';
+          pnl.classList.add('hidden');
+        }
+      });
+      if (tab === 'local_file') loadLocalMediaFiles();
+    }
+
+    async function loadLocalMediaFiles() {
+      const picker = document.getElementById('localFilesPicker');
+      picker.innerHTML = '<p class="text-gray-500">Scanning D: drive for movies...</p>';
+      try {
+        const res = await fetch('/api/media/local-files');
+        const data = await res.json();
+        const files = data.files || [];
+        if (!files.length) {
+          picker.innerHTML = '<p class="text-gray-500">No downloaded movies found in D:\\faceless\\movies\\clipper\\downloads yet. You can paste an exact path below.</p>';
+          return;
+        }
+        picker.innerHTML = '';
+        files.forEach((f, idx) => {
+          const checked = idx === 0 ? 'checked' : '';
+          if (idx === 0) selectedLocalFilePath = f.path;
+          const label = document.createElement('label');
+          label.className = 'flex items-center justify-between p-2 rounded-lg bg-[#15171e] hover:border-neon border border-gray-800 cursor-pointer text-xs';
+          label.innerHTML = `
+            <div class="flex items-center gap-2 overflow-hidden">
+              <input type="radio" name="local_movie_file" class="accent-[#00ffa3]" value="${f.path}" ${checked} onchange="selectedLocalFilePath = this.value" />
+              <div class="truncate">
+                <span class="font-bold text-gray-200">${f.name}</span>
+                <span class="text-[10px] text-gray-400 block">${f.category} • ${f.size_mb} MB • ${f.ext}</span>
+              </div>
+            </div>
+            <span class="text-[10px] bg-purple-900/40 text-purple-300 px-2 py-0.5 rounded border border-purple-700/50">Full Video</span>`;
+          picker.appendChild(label);
+        });
+      } catch (e) {
+        picker.innerHTML = '<p class="text-red-400">Failed to load local files.</p>';
+      }
+    }
+
+    async function searchLiveTmdb() {
+      const q = document.getElementById('liveTmdbSearchInput').value.trim();
+      if (!q) return;
+      const resBox = document.getElementById('liveTmdbResults');
+      resBox.classList.remove('hidden');
+      resBox.innerHTML = '<p class="text-gray-400">Searching TMDB & website catalog...</p>';
+      try {
+        const res = await fetch(`/api/tmdb/search?q=${encodeURIComponent(q)}`);
+        const data = await res.json();
+        const results = data.results || [];
+        if (!results.length) {
+          resBox.innerHTML = '<p class="text-gray-500">No movies found. Try another title.</p>';
+          return;
+        }
+        resBox.innerHTML = '';
+        results.forEach(m => {
+          const row = document.createElement('div');
+          row.className = 'flex items-center justify-between p-2 rounded-lg bg-[#15171e] hover:border-neon border border-gray-800 text-xs transition cursor-pointer';
+          row.innerHTML = `
+            <div class="flex items-center gap-2">
+              ${m.poster ? `<img src="${m.poster}" class="w-8 h-11 object-cover rounded" />` : ''}
+              <div>
+                <div class="font-bold text-white">${m.title} ${m.year ? `(${m.year})` : ''}</div>
+                <div class="text-[10px] text-gray-400">${m.media_type.toUpperCase()} • TMDB ID: ${m.tmdb_id}</div>
+              </div>
+            </div>
+            <button type="button" class="bg-neon/10 border border-neon/40 hover:bg-neon hover:text-black text-neon text-[10px] font-bold px-2 py-1 rounded transition">
+              Select
+            </button>`;
+          row.onclick = () => selectLiveTmdbMovie(m);
+          resBox.appendChild(row);
+        });
+      } catch (e) {
+        resBox.innerHTML = '<p class="text-red-400">Search error.</p>';
+      }
+    }
+
+    function selectLiveTmdbMovie(m) {
+      document.getElementById('liveTopBanner').value = `🔴 LIVE: ${m.title.toUpperCase()}`;
+      document.getElementById('liveBottomCta').value = `🍿 WATCH ${m.title.toUpperCase()} IN 4K`;
+      const streamInput = document.getElementById('liveStreamUrlInput');
+      if (m.trailer_url) {
+        streamInput.value = m.trailer_url;
+      } else {
+        streamInput.value = `https://cinelyx-api.surajjsingh0111.workers.dev/api/source?id=${m.tmdb_id}&type=movie`;
+      }
+      document.getElementById('liveTmdbResults').classList.add('hidden');
+    }
+
     async function openLiveModal(preselectClipId = '') {
       document.getElementById('liveModal').classList.remove('hidden');
       const res = await fetch('/api/history');
@@ -982,22 +1182,43 @@
     }
 
     async function startLiveStream() {
-      const clipIds = Array.from(document.querySelectorAll('.live-clip-cb:checked')).map(cb => cb.value);
       const rtmpUrl = document.getElementById('liveRtmpUrl').value.trim();
       const streamKey = document.getElementById('liveStreamKey').value.trim();
       if (!rtmpUrl || !streamKey) return alert('Enter both RTMP Server URL and Stream Key.');
-      if (!clipIds.length) return alert('Select at least one exported clip.');
+
+      const payload = {
+        rtmp_url: rtmpUrl,
+        stream_key: streamKey,
+        source_type: currentLiveTab,
+        aspect_mode: document.getElementById('liveAspectMode').value,
+        website_cta: document.getElementById('liveWebsiteCta').value.trim() || 'cinelyx.blogspot.com',
+        top_banner: document.getElementById('liveTopBanner').value.trim() || '🔴 LIVE STREAM',
+        bottom_cta: document.getElementById('liveBottomCta').value.trim() || '🍿 WATCH FULL MOVIE IN 4K (LINK IN BIO)',
+        loop_stream: document.getElementById('liveLoop').checked,
+        bitrate_kbps: parseInt(document.getElementById('liveBitrate').value, 10) || 2500
+      };
+
+      if (currentLiveTab === 'clip') {
+        const clipIds = Array.from(document.querySelectorAll('.live-clip-cb:checked')).map(cb => cb.value);
+        if (!clipIds.length) return alert('Select at least one exported clip.');
+        payload.clip_ids = clipIds;
+      } else if (currentLiveTab === 'local_file') {
+        const customP = document.getElementById('customFilePath').value.trim();
+        const finalP = customP || selectedLocalFilePath;
+        if (!finalP) return alert('Please select a local movie file or type its exact path on D: drive.');
+        payload.file_path = finalP;
+        payload.movie_title = finalP.split('\\').pop().split('/').pop();
+      } else if (currentLiveTab === 'stream_url') {
+        const url = document.getElementById('liveStreamUrlInput').value.trim();
+        if (!url) return alert('Enter a direct video stream URL or select a movie from search.');
+        payload.stream_url = url;
+        payload.movie_title = document.getElementById('liveTmdbSearchInput').value.trim() || 'Movie Stream';
+      }
 
       const res = await fetch('/api/stream/start', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          rtmp_url: rtmpUrl,
-          stream_key: streamKey,
-          clip_ids: clipIds,
-          loop_stream: document.getElementById('liveLoop').checked,
-          bitrate_kbps: parseInt(document.getElementById('liveBitrate').value, 10) || 2500
-        })
+        body: JSON.stringify(payload)
       });
       const data = await res.json();
       if (!res.ok) return alert(data.detail || 'Failed to start stream');
@@ -1016,16 +1237,19 @@
         const st = await res.json();
         const navLbl = document.getElementById('liveNavLabel');
         const txt = document.getElementById('liveStatusText');
+        const dot = document.getElementById('liveStatusDot');
         const up = document.getElementById('liveUptimeText');
         if (st.running) {
           if (navLbl) navLbl.innerText = 'LIVE ON';
+          if (dot) dot.className = 'w-2.5 h-2.5 rounded-full bg-red-500 animate-ping';
           if (txt) {
             txt.className = 'text-red-400 font-bold';
-            txt.innerText = `LIVE (${st.clip_count} clip${st.clip_count === 1 ? '' : 's'} → ${st.rtmp_server})`;
+            txt.innerText = `BROADCASTING LIVE: ${st.stream_label || (st.clip_count + ' item(s)')} → ${st.rtmp_server}`;
           }
           if (up) up.innerText = fmtTime(st.uptime_sec);
         } else if (st.status === 'error') {
           if (navLbl) navLbl.innerText = 'Go Live';
+          if (dot) dot.className = 'w-2.5 h-2.5 rounded-full bg-red-600';
           if (txt) {
             txt.className = 'text-red-400';
             txt.innerText = `Error: ${st.last_error || 'Stream disconnected'}`;
@@ -1033,6 +1257,7 @@
           if (up) up.innerText = '';
         } else {
           if (navLbl) navLbl.innerText = 'Go Live';
+          if (dot) dot.className = 'w-2.5 h-2.5 rounded-full bg-gray-500';
           if (txt) {
             txt.className = 'text-gray-300';
             txt.innerText = `Status: ${st.status}`;

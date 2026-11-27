@@ -1292,7 +1292,15 @@ async def upload_clip_to_social(clip_id: str, req: UploadClipRequest):
 class LiveStreamStartRequest(BaseModel):
     rtmp_url: str
     stream_key: str
-    clip_ids: List[str]
+    source_type: str = "clip"  # "clip" | "local_file" | "stream_url"
+    clip_ids: Optional[List[str]] = None
+    file_path: Optional[str] = None
+    stream_url: Optional[str] = None
+    movie_title: Optional[str] = ""
+    website_cta: Optional[str] = "cinelyx.blogspot.com"
+    top_banner: Optional[str] = "🔴 LIVE STREAM"
+    bottom_cta: Optional[str] = "🍿 WATCH FULL MOVIE IN 4K (LINK IN BIO)"
+    aspect_mode: str = "9:16_branded"  # 9:16_branded | 9:16_blur | 16:9
     loop_stream: bool = True
     bitrate_kbps: int = 2500
 
@@ -1302,6 +1310,8 @@ LIVE_STREAM = {
     "proc": None,
     "started_at": None,
     "playlist_path": None,
+    "source_type": "",
+    "stream_label": "",
     "clip_count": 0,
     "rtmp_server": "",
     "masked_key": "",
@@ -1361,6 +1371,44 @@ def _monitor_live_stream(proc: subprocess.Popen, secret_key: str):
                 LIVE_STREAM["last_error"] = tail
 
 
+@app.get("/api/media/local-files")
+async def list_local_media_files(folder: Optional[str] = None):
+    """Scan downloads, clips, and optional custom local directory for playable/streamable movies."""
+    folders_to_scan = [
+        ("Downloads / Movies", DOWNLOADS_DIR),
+        ("Exported Clips", CLIPS_DIR),
+    ]
+    if folder:
+        p = Path(folder.strip())
+        if p.exists() and p.is_dir():
+            folders_to_scan.append((f"Custom: {p.name}", p))
+
+    exts = {".mp4", ".mkv", ".webm", ".avi", ".mov", ".ts", ".m4v"}
+    results = []
+    for label, d in folders_to_scan:
+        if not d.exists():
+            continue
+        for f in d.iterdir():
+            if f.is_file() and f.suffix.lower() in exts:
+                try:
+                    stat = f.stat()
+                    size_mb = round(stat.st_size / (1024 * 1024), 1)
+                    results.append({
+                        "name": f.name,
+                        "path": str(f.resolve()),
+                        "size_mb": size_mb,
+                        "category": label,
+                        "ext": f.suffix.lower().replace(".", "").upper(),
+                        "is_clip": "clip" in label.lower(),
+                        "modified": int(stat.st_mtime),
+                    })
+                except Exception:
+                    pass
+
+    results.sort(key=lambda x: x["modified"], reverse=True)
+    return {"files": results}
+
+
 @app.get("/api/stream/status")
 async def get_stream_status():
     proc = LIVE_STREAM.get("proc")
@@ -1370,11 +1418,22 @@ async def get_stream_status():
         "status": LIVE_STREAM["status"],
         "running": running,
         "uptime_sec": uptime,
+        "source_type": LIVE_STREAM.get("source_type", ""),
+        "stream_label": LIVE_STREAM.get("stream_label", ""),
         "clip_count": LIVE_STREAM["clip_count"],
         "rtmp_server": LIVE_STREAM["rtmp_server"],
         "masked_key": LIVE_STREAM["masked_key"],
         "last_error": LIVE_STREAM["last_error"],
     }
+
+
+def _clean_drawtext_str(s: str) -> str:
+    """Escape text safely for ffmpeg drawtext filter."""
+    if not s:
+        return ""
+    # Remove chars that break ffmpeg filter graph
+    s = s.replace("\\", "/").replace("'", "").replace(":", " - ").replace("%", " pct ")
+    return s[:45].strip()
 
 
 @app.post("/api/stream/start")
@@ -1386,36 +1445,108 @@ async def start_live_stream(req: LiveStreamStartRequest):
     if not stream_key:
         raise HTTPException(status_code=400, detail="Stream Key is required.")
 
-    files: List[Path] = []
-    for cid in req.clip_ids:
-        c = CLIPS.get(cid)
-        if c and c.get("status") == "done" and c.get("file_path"):
-            p = Path(c["file_path"])
-            if p.exists():
-                files.append(p)
-    if not files:
-        raise HTTPException(status_code=400, detail="Select at least one finished exported clip to stream.")
-
     _stop_live_stream_proc()
 
     bitrate = max(1000, min(6000, int(req.bitrate_kbps or 2500)))
     target_url = f"{rtmp_base}/{stream_key}"
+    source_type = req.source_type or "clip"
 
-    playlist_file = CLIPS_DIR / f"live_playlist_{uuid.uuid4().hex[:6]}.txt"
-    escaped_lines = []
-    for p in files:
-        safe_path = str(p.resolve()).replace("\\", "/").replace("'", "'\\''")
-        escaped_lines.append(f"file '{safe_path}'\n")
-    playlist_file.write_text("".join(escaped_lines), encoding="utf-8")
+    input_args: List[str] = []
+    stream_label = ""
+    clip_count = 0
+    playlist_file = None
+
+    if source_type == "clip":
+        files: List[Path] = []
+        for cid in (req.clip_ids or []):
+            c = CLIPS.get(cid)
+            if c and c.get("status") == "done" and c.get("file_path"):
+                p = Path(c["file_path"])
+                if p.exists():
+                    files.append(p)
+        if not files:
+            raise HTTPException(status_code=400, detail="Select at least one finished exported clip to stream.")
+        clip_count = len(files)
+        stream_label = f"{clip_count} Clip(s)"
+
+        playlist_file = CLIPS_DIR / f"live_playlist_{uuid.uuid4().hex[:6]}.txt"
+        escaped_lines = []
+        for p in files:
+            safe_path = str(p.resolve()).replace("\\", "/").replace("'", "'\\''")
+            escaped_lines.append(f"file '{safe_path}'\n")
+        playlist_file.write_text("".join(escaped_lines), encoding="utf-8")
+
+        if req.loop_stream:
+            input_args.extend(["-stream_loop", "-1"])
+        input_args.extend(["-f", "concat", "-safe", "0", "-i", str(playlist_file)])
+
+    elif source_type == "local_file":
+        if not req.file_path:
+            raise HTTPException(status_code=400, detail="Local video file path is required.")
+        p = Path(req.file_path.strip())
+        if not p.exists() or not p.is_file():
+            raise HTTPException(status_code=404, detail=f"Local video file not found: {req.file_path}")
+        clip_count = 1
+        stream_label = f"Local Movie: {p.name}"
+
+        if req.loop_stream:
+            input_args.extend(["-stream_loop", "-1"])
+        input_args.extend(["-i", str(p.resolve())])
+
+    elif source_type == "stream_url":
+        if not req.stream_url:
+            raise HTTPException(status_code=400, detail="Remote video stream URL is required.")
+        url = req.stream_url.strip()
+        clip_count = 1
+        stream_label = req.movie_title or "Website Movie Stream"
+
+        if req.loop_stream:
+            input_args.extend(["-stream_loop", "-1"])
+        input_args.extend(["-i", url])
+    else:
+        raise HTTPException(status_code=400, detail=f"Unknown source_type: {source_type}")
+
+    # Build layout filter
+    aspect = req.aspect_mode or "9:16_branded"
+    safe_title = _clean_drawtext_str(req.movie_title or req.top_banner or "LIVE MOVIE")
+    safe_top = _clean_drawtext_str(req.top_banner or "LIVE STREAM")
+    safe_cta = _clean_drawtext_str(req.bottom_cta or "WATCH FULL MOVIE IN 4K")
+    safe_web = _clean_drawtext_str(req.website_cta or "cinelyx.blogspot.com")
+
+    filter_complex = ""
+    if aspect == "9:16_branded":
+        # Viral 9:16 Vertical TikTok live layout with Monetag & Website CTA banner
+        filter_complex = (
+            "split=2[v_bg][v_fg];"
+            "[v_bg]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,boxblur=20:5,eq=brightness=-0.3[bg];"
+            "[v_fg]scale=1080:1920:force_original_aspect_ratio=decrease[fg];"
+            "[bg][fg]overlay=(W-w)/2:(H-h)/2[base];"
+            f"[base]drawbox=y=110:w=1080:h=90:color=red@0.85:t=fill,"
+            f"drawtext=text='{safe_top}':fontcolor=white:fontsize=38:x=(w-text_w)/2:y=135,"
+            f"drawbox=y=1380:w=1080:h=230:color=black@0.88:t=fill,"
+            f"drawtext=text='{safe_cta}':fontcolor=yellow:fontsize=34:x=(w-text_w)/2:y=1405,"
+            f"drawtext=text='{safe_web}':fontcolor=white:fontsize=48:x=(w-text_w)/2:y=1455,"
+            f"drawtext=text='LINK IN BIO':fontcolor=lime:fontsize=28:x=(w-text_w)/2:y=1520"
+        )
+    elif aspect == "9:16_blur":
+        filter_complex = (
+            "split=2[v_bg][v_fg];"
+            "[v_bg]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,boxblur=20:5,eq=brightness=-0.25[bg];"
+            "[v_fg]scale=1080:1920:force_original_aspect_ratio=decrease[fg];"
+            "[bg][fg]overlay=(W-w)/2:(H-h)/2"
+        )
+    else:
+        # 16:9 Landscape with website watermark
+        filter_complex = (
+            "scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2,"
+            f"drawbox=x=w-440:y=30:w=410:h=60:color=black@0.75:t=fill,"
+            f"drawtext=text='{safe_web}':fontcolor=white:fontsize=28:x=w-420:y=48"
+        )
 
     cmd = ["ffmpeg", "-hide_banner", "-loglevel", "warning", "-re"]
-    if req.loop_stream:
-        cmd.extend(["-stream_loop", "-1"])
+    cmd.extend(input_args)
     cmd.extend([
-        "-f", "concat",
-        "-safe", "0",
-        "-i", str(playlist_file),
-        "-vf", "scale=1080:1920:force_original_aspect_ratio=decrease,pad=1080:1920:(ow-iw)/2:(oh-ih)/2,setsar=1",
+        "-filter_complex", filter_complex,
         "-r", "30",
         "-c:v", "libx264",
         "-preset", "veryfast",
@@ -1436,8 +1567,10 @@ async def start_live_stream(req: LiveStreamStartRequest):
         "status": "streaming",
         "proc": proc,
         "started_at": time.time(),
-        "playlist_path": str(playlist_file),
-        "clip_count": len(files),
+        "playlist_path": str(playlist_file) if playlist_file else None,
+        "source_type": source_type,
+        "stream_label": stream_label,
+        "clip_count": clip_count,
         "rtmp_server": rtmp_base,
         "masked_key": ("****" + stream_key[-4:]) if len(stream_key) > 4 else "****",
         "last_error": "",
