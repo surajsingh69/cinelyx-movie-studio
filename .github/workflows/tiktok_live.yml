@@ -1,0 +1,128 @@
+name: TikTok 24/7 Cloud Live Streamer
+
+on:
+  workflow_dispatch:
+    inputs:
+      video_url:
+        description: 'Movie / Video Stream URL (Direct .mp4, m3u8, YouTube, or Worker Stream)'
+        required: true
+        type: string
+      tiktok_rtmp_url:
+        description: 'TikTok RTMP Server URL'
+        required: true
+        default: 'rtmps://live-push.tiktok.com/live/'
+        type: string
+      tiktok_stream_key:
+        description: 'TikTok Stream Key'
+        required: true
+        type: string
+      movie_title:
+        description: 'Movie Title for Banner'
+        required: false
+        default: 'FULL MOVIE'
+        type: string
+      audio_language:
+        description: 'Audio Language (e.g. Hindi Dubbed, Dual Audio, English)'
+        required: false
+        default: 'Dual Audio'
+        type: string
+      website_cta:
+        description: 'Website to promote (Monetag earnings)'
+        required: false
+        default: 'cinelyx.blogspot.com'
+        type: string
+      stream_layout:
+        description: 'Layout Format'
+        required: false
+        default: '9:16_branded'
+        type: choice
+        options:
+          - '9:16_branded'
+          - '16:9'
+      bitrate_kbps:
+        description: 'Streaming Bitrate (kbps)'
+        required: false
+        default: '2500'
+        type: string
+
+jobs:
+  stream:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360 # Max allowed runtime: 6 hours
+    permissions:
+      contents: write
+      actions: write
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Install Streaming Tools (FFmpeg & yt-dlp)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-liberation fonts-dejavu-core curl
+          sudo curl -L https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp -o /usr/local/bin/yt-dlp
+          sudo chmod a+rx /usr/local/bin/yt-dlp
+
+      - name: Resolve Stream URL
+        id: resolve
+        run: |
+          INPUT_URL="${{ inputs.video_url }}"
+          RESOLVED_URL="$INPUT_URL"
+
+          # If it's a YouTube link, extract direct stream URL with yt-dlp
+          if [[ "$INPUT_URL" =~ "youtube.com" || "$INPUT_URL" =~ "youtu.be" ]]; then
+            echo "Extracting direct video stream from YouTube link..."
+            RESOLVED_URL=$(yt-dlp -f "best[ext=mp4]/best" -g "$INPUT_URL" | head -n 1)
+          fi
+
+          echo "stream_url=$RESOLVED_URL" >> $GITHUB_OUTPUT
+
+      - name: Stream 24/7 to TikTok RTMP
+        env:
+          RTMP_BASE: ${{ inputs.tiktok_rtmp_url }}
+          STREAM_KEY: ${{ inputs.tiktok_stream_key }}
+          STREAM_URL: ${{ steps.resolve.outputs.stream_url }}
+          MOVIE_TITLE: ${{ inputs.movie_title }}
+          AUDIO_LANG: ${{ inputs.audio_language }}
+          WEBSITE_CTA: ${{ inputs.website_cta }}
+          LAYOUT: ${{ inputs.stream_layout }}
+          BITRATE: ${{ inputs.bitrate_kbps }}
+        run: |
+          TARGET_URL="${RTMP_BASE%/}/${STREAM_KEY#/}"
+          LANG_TAG=""
+          if [ -n "$AUDIO_LANG" ] && [ "$AUDIO_LANG" != "Default" ]; then
+            LANG_TAG=" ($AUDIO_LANG)"
+          fi
+
+          SAFE_TOP="🔴 LIVE: $MOVIE_TITLE$LANG_TAG"
+          SAFE_CTA="🍿 WATCH FULL MOVIE IN 4K"
+          SAFE_WEB="$WEBSITE_CTA"
+
+          if [ "$LAYOUT" = "9:16_branded" ]; then
+            FILTER_GRAPH="split=2[v_bg][v_fg];[v_bg]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,boxblur=20:5,eq=brightness=-0.3[bg];[v_fg]scale=1080:1920:force_original_aspect_ratio=decrease[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2[base];[base]drawbox=y=110:w=1080:h=90:color=red@0.85:t=fill,drawtext=text='$SAFE_TOP':fontcolor=white:fontsize=38:x=(w-text_w)/2:y=135,drawbox=y=1380:w=1080:h=230:color=black@0.88:t=fill,drawtext=text='$SAFE_CTA':fontcolor=yellow:fontsize=34:x=(w-text_w)/2:y=1405,drawtext=text='$SAFE_WEB':fontcolor=white:fontsize=48:x=(w-text_w)/2:y=1455,drawtext=text='LINK IN BIO':fontcolor=lime:fontsize=28:x=(w-text_w)/2:y=1520[v_out]"
+          else
+            FILTER_GRAPH="scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2,drawbox=x=w-440:y=30:w=410:h=60:color=black@0.75:t=fill,drawtext=text='$SAFE_WEB':fontcolor=white:fontsize=28:x=w-420:y=48[v_out]"
+          fi
+
+          echo "Starting continuous cloud live stream to TikTok..."
+          ffmpeg -hide_banner -loglevel warning \
+            -stream_loop -1 \
+            -re \
+            -i "$STREAM_URL" \
+            -filter_complex "$FILTER_GRAPH" \
+            -map "[v_out]" \
+            -map 0:a:0? \
+            -r 30 \
+            -c:v libx264 \
+            -preset veryfast \
+            -pix_fmt yuv420p \
+            -b:v "${BITRATE}k" \
+            -maxrate "${BITRATE}k" \
+            -bufsize "$((BITRATE * 2))k" \
+            -g 60 \
+            -c:a aac \
+            -b:a 128k \
+            -ar 44100 \
+            -f flv \
+            "$TARGET_URL"
