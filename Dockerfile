@@ -17,8 +17,8 @@ RUN mkdir -p downloads clips cache temp && chown -R user:user /app
 
 USER user
 
-ENV PORT=7860
+ENV PORT=10000
 ENV HOST=0.0.0.0
-EXPOSE 7860
+EXPOSE 10000
 
 CMD ["python", "app.py"]
