@@ -1105,7 +1105,7 @@
       if (!q) return;
       const resBox = document.getElementById('liveTmdbResults');
       resBox.classList.remove('hidden');
-      resBox.innerHTML = '<p class="text-gray-400">Searching TMDB & website catalog...</p>';
+      resBox.innerHTML = '<p class="text-gray-400">Searching TMDB &amp; website catalog...</p>';
       try {
         const res = await fetch(`/api/tmdb/search?q=${encodeURIComponent(q)}`);
         const data = await res.json();
@@ -1118,33 +1118,39 @@
         results.forEach(m => {
           const row = document.createElement('div');
           row.className = 'flex items-center justify-between p-2 rounded-lg bg-[#15171e] hover:border-neon border border-gray-800 text-xs transition cursor-pointer';
+          const mType = (m.media_type || m.type || 'movie').toUpperCase();
+          const mId = m.tmdb_id || m.id || '';
           row.innerHTML = `
             <div class="flex items-center gap-2">
               ${m.poster ? `<img src="${m.poster}" class="w-8 h-11 object-cover rounded" />` : ''}
               <div>
-                <div class="font-bold text-white">${m.title} ${m.year ? `(${m.year})` : ''}</div>
-                <div class="text-[10px] text-gray-400">${m.media_type.toUpperCase()} • TMDB ID: ${m.tmdb_id}</div>
+                <div class="font-bold text-white">${m.title || 'Unknown'} ${m.year ? `(${m.year})` : ''}</div>
+                <div class="text-[10px] text-gray-400">${mType} • TMDB ID: ${mId}</div>
               </div>
             </div>
-            <button type="button" class="bg-neon/10 border border-neon/40 hover:bg-neon hover:text-black text-neon text-[10px] font-bold px-2 py-1 rounded transition">
+            <button type="button" class="bg-neon/10 border border-neon/40 hover:bg-neon hover:text-black text-neon text-[10px] font-bold px-2.5 py-1 rounded transition">
               Select
             </button>`;
           row.onclick = () => selectLiveTmdbMovie(m);
           resBox.appendChild(row);
         });
       } catch (e) {
-        resBox.innerHTML = '<p class="text-red-400">Search error.</p>';
+        console.error(e);
+        resBox.innerHTML = '<p class="text-red-400">Failed to connect to search service.</p>';
       }
     }
 
     function selectLiveTmdbMovie(m) {
-      document.getElementById('liveTopBanner').value = `🔴 LIVE: ${m.title.toUpperCase()}`;
-      document.getElementById('liveBottomCta').value = `🍿 WATCH ${m.title.toUpperCase()} IN 4K`;
+      const safeTitle = (m.title || 'MOVIE').toUpperCase();
+      document.getElementById('liveTopBanner').value = `🔴 LIVE: ${safeTitle}`;
+      document.getElementById('liveBottomCta').value = `🍿 WATCH ${safeTitle} IN 4K`;
       const streamInput = document.getElementById('liveStreamUrlInput');
-      if (m.trailer_url) {
+      const mId = m.tmdb_id || m.id;
+      const mType = m.media_type || m.type || 'movie';
+      if (m.trailer_url && m.has_trailer) {
         streamInput.value = m.trailer_url;
       } else {
-        streamInput.value = `https://cinelyx-api.surajjsingh0111.workers.dev/api/source?id=${m.tmdb_id}&type=movie`;
+        streamInput.value = `https://cinelyx-api.surajjsingh0111.workers.dev/api/source?id=${mId}&type=${mType}`;
       }
       document.getElementById('liveTmdbResults').classList.add('hidden');
     }

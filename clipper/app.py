@@ -925,21 +925,29 @@ async def home():
 
 
 @app.get("/api/tmdb/search")
-async def tmdb_search(q: str = Query(..., min_length=2)):
+async def tmdb_search(q: str = Query(..., min_length=1)):
     def _fetch():
         qs = urllib.parse.urlencode({"api_key": TMDB_API_KEY, "query": q, "include_adult": "false"})
-        with urllib.request.urlopen(f"https://api.themoviedb.org/3/search/multi?{qs}", timeout=8) as r:
-            data = json.loads(r.read().decode("utf-8"))
         results = []
+        try:
+            with urllib.request.urlopen(f"https://api.themoviedb.org/3/search/multi?{qs}", timeout=8) as r:
+                data = json.loads(r.read().decode("utf-8"))
+        except Exception:
+            return results
+
         for item in data.get("results", []):
             mtype = item.get("media_type")
             if mtype not in ("movie", "tv"):
                 continue
             tid = item["id"]
-            vqs = urllib.parse.urlencode({"api_key": TMDB_API_KEY})
+            title = item.get("title") or item.get("name") or "Unknown"
+            year = (item.get("release_date") or item.get("first_air_date") or "")[:4]
+            poster = f"https://image.tmdb.org/t/p/w200{item['poster_path']}" if item.get("poster_path") else None
+            
             trailer_url = None
             try:
-                with urllib.request.urlopen(f"https://api.themoviedb.org/3/{mtype}/{tid}/videos?{vqs}", timeout=6) as vr:
+                vqs = urllib.parse.urlencode({"api_key": TMDB_API_KEY})
+                with urllib.request.urlopen(f"https://api.themoviedb.org/3/{mtype}/{tid}/videos?{vqs}", timeout=4) as vr:
                     vdata = json.loads(vr.read().decode("utf-8"))
                 for v in vdata.get("results", []):
                     if v.get("site") == "YouTube" and v.get("type") in ("Trailer", "Teaser"):
@@ -948,23 +956,30 @@ async def tmdb_search(q: str = Query(..., min_length=2)):
                             break
             except Exception:
                 pass
-            if trailer_url:
-                results.append(
-                    {
-                        "id": tid,
-                        "type": mtype,
-                        "title": item.get("title") or item.get("name"),
-                        "year": (item.get("release_date") or item.get("first_air_date") or "")[:4],
-                        "poster": f"https://image.tmdb.org/t/p/w200{item['poster_path']}" if item.get("poster_path") else None,
-                        "trailer_url": trailer_url,
-                    }
-                )
-            if len(results) >= 6:
+
+            worker_stream = f"https://cinelyx-api.surajjsingh0111.workers.dev/api/source?id={tid}&type={mtype}"
+
+            results.append({
+                "id": tid,
+                "tmdb_id": tid,
+                "type": mtype,
+                "media_type": mtype,
+                "title": title,
+                "year": year,
+                "poster": poster,
+                "trailer_url": trailer_url or worker_stream,
+                "worker_stream": worker_stream,
+                "has_trailer": bool(trailer_url),
+            })
+            if len(results) >= 8:
                 break
         return results
 
     loop = asyncio.get_running_loop()
-    items = await loop.run_in_executor(None, _fetch)
+    try:
+        items = await loop.run_in_executor(None, _fetch)
+    except Exception:
+        items = []
     return JSONResponse({"results": items})
 
 
