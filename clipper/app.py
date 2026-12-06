@@ -29,9 +29,32 @@ STATIC_DIR = BASE_DIR / "static"
 CACHE_DIR = BASE_DIR / "cache"
 TEMP_DIR = BASE_DIR / "temp"
 JOBS_FILE = BASE_DIR / "jobs_state.json"
+COOKIES_FILE = BASE_DIR / "youtube_cookies.txt"
 
 for d in (DOWNLOADS_DIR, CLIPS_DIR, STATIC_DIR, CACHE_DIR, TEMP_DIR):
     d.mkdir(parents=True, exist_ok=True)
+
+if os.environ.get("YOUTUBE_COOKIES") and not COOKIES_FILE.exists():
+    try:
+        COOKIES_FILE.write_text(os.environ["YOUTUBE_COOKIES"], encoding="utf-8")
+    except Exception:
+        pass
+
+
+def get_ydl_base_opts(extra: Optional[dict] = None) -> dict:
+    """Shared yt-dlp options with D:-drive cache and optional YouTube cookies for cloud IPs."""
+    opts = {
+        "quiet": True,
+        "no_warnings": True,
+        "noplaylist": True,
+        "retries": 3,
+        "cachedir": str(CACHE_DIR / "yt-dlp"),
+    }
+    if COOKIES_FILE.exists() and COOKIES_FILE.stat().st_size > 20:
+        opts["cookiefile"] = str(COOKIES_FILE)
+    if extra:
+        opts.update(extra)
+    return opts
 
 # Force all caches and temp storage to stay strictly on D: drive
 os.environ["TEMP"] = str(TEMP_DIR)
@@ -822,12 +845,7 @@ def inspect_url_sync(job_id: str, url: str, target_duration: int):
         job["progress"] = 25
         job["message"] = "Reading video metadata (no full download)..."
 
-        ydl_opts = {
-            "quiet": True,
-            "no_warnings": True,
-            "noplaylist": True,
-            "cachedir": str(CACHE_DIR / "yt-dlp"),
-        }
+        ydl_opts = get_ydl_base_opts()
         with yt_dlp.YoutubeDL(ydl_opts) as ydl:
             info = ydl.extract_info(url, download=False)
 
@@ -911,16 +929,11 @@ def download_full_cached_sync(job_id: str, url: str) -> Path:
     import yt_dlp
 
     out_tmpl = str(DOWNLOADS_DIR / f"{job_id}.%(ext)s")
-    opts = {
+    opts = get_ydl_base_opts({
         "format": "bestvideo[height<=1080][ext=mp4]+bestaudio[ext=m4a]/best[height<=1080][ext=mp4]/best[height<=1080]/best",
         "outtmpl": out_tmpl,
         "merge_output_format": "mp4",
-        "noplaylist": True,
-        "quiet": True,
-        "no_warnings": True,
-        "retries": 3,
-        "cachedir": str(CACHE_DIR / "yt-dlp"),
-    }
+    })
     with yt_dlp.YoutubeDL(opts) as ydl:
         ydl.download([url])
 
@@ -943,17 +956,12 @@ def download_range_slice_sync(url: str, start: float, end: float, out_prefix: Pa
     dl_end = max(dl_start + 2.0, end + 2.0)
 
     out_tmpl = str(out_prefix) + ".%(ext)s"
-    opts = {
+    opts = get_ydl_base_opts({
         "format": "bestvideo[height<=1080][ext=mp4]+bestaudio[ext=m4a]/best[height<=1080][ext=mp4]/best[height<=1080]/best",
         "outtmpl": out_tmpl,
         "merge_output_format": "mp4",
         "download_ranges": download_range_func(None, [(dl_start, dl_end)]),
-        "noplaylist": True,
-        "quiet": True,
-        "no_warnings": True,
-        "retries": 3,
-        "cachedir": str(CACHE_DIR / "yt-dlp"),
-    }
+    })
     with yt_dlp.YoutubeDL(opts) as ydl:
         ydl.download([url])
 
@@ -982,16 +990,12 @@ def download_from_url_sync(job_id: str, url: str, target_duration: int):
                     job["progress"] = pct
                     job["message"] = f"Downloading video... {int(dl / (1024 * 1024))} MB"
 
-        ydl_opts = {
+        ydl_opts = get_ydl_base_opts({
             "format": "bestvideo[height<=1080][ext=mp4]+bestaudio[ext=m4a]/best[height<=1080][ext=mp4]/best[height<=1080]/best",
             "outtmpl": out_tmpl,
             "merge_output_format": "mp4",
-            "noplaylist": True,
-            "quiet": True,
-            "no_warnings": True,
-            "cachedir": str(CACHE_DIR / "yt-dlp"),
             "progress_hooks": [progress_hook],
-        }
+        })
 
         with yt_dlp.YoutubeDL(ydl_opts) as ydl:
             info = ydl.extract_info(url, download=True)
@@ -1246,6 +1250,24 @@ async def health():
     return {"status": "ok"}
 
 
+@app.get("/api/youtube/cookies/status")
+async def youtube_cookies_status():
+    configured = COOKIES_FILE.exists() and COOKIES_FILE.stat().st_size > 20
+    return {"configured": configured}
+
+
+@app.post("/api/youtube/cookies")
+async def save_youtube_cookies(request: Request):
+    body = await request.json()
+    cookies_txt = (body.get("cookies") or "").strip()
+    if not cookies_txt:
+        if COOKIES_FILE.exists():
+            COOKIES_FILE.unlink()
+        return {"configured": False, "message": "YouTube cookies cleared."}
+    COOKIES_FILE.write_text(cookies_txt, encoding="utf-8")
+    return {"configured": True, "message": "YouTube cookies saved! Cloud YouTube extraction is now authenticated."}
+
+
 @app.get("/api/movie-clips/search")
 async def movie_clips_search(q: str = Query(..., min_length=1)):
     """Search YouTube for movie scene clips by movie name using yt-dlp."""
@@ -1259,13 +1281,10 @@ async def movie_clips_search(q: str = Query(..., min_length=1)):
         seen_ids = set()
         results = []
 
-        ydl_opts = {
-            "quiet": True,
-            "no_warnings": True,
+        ydl_opts = get_ydl_base_opts({
             "extract_flat": True,
             "skip_download": True,
-            "cachedir": str(CACHE_DIR / "yt-dlp"),
-        }
+        })
 
         for search_q in queries:
             if len(results) >= 10:

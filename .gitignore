@@ -42,6 +42,7 @@ clipper/bin/*
 *secret*.json
 tiktok_creds*.json
 client_secret*.json
+clipper/youtube_cookies.txt
 
 # OS & Editor files
 .DS_Store
