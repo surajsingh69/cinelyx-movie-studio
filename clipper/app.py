@@ -13,7 +13,7 @@ import urllib.parse
 import urllib.request
 import uuid
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Tuple
 
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, StreamingResponse
@@ -114,6 +114,13 @@ class ExportRequest(BaseModel):
     tiktok_privacy: str = "SELF_ONLY"
 
 
+class AutoClipRequest(BaseModel):
+    count: int = 3
+    aspect_mode: str = "9:16_blur"
+    cta_text: str = "Watch full movie -> cinelyx.blogspot.com"
+    burn_captions: bool = False
+
+
 class SocialConfigRequest(BaseModel):
     google_client_id: str = ""
     google_client_secret: str = ""
@@ -210,11 +217,39 @@ def compute_audio_energy_per_sec(file_path: Path, total_duration: float) -> List
     return energies
 
 
+VIRAL_HOOK_WORDS = {
+    "wait", "what", "why", "who", "how", "stop", "listen", "look", "watch",
+    "secret", "truth", "lie", "lying", "never", "always", "impossible", "trust",
+    "kill", "die", "dead", "blood", "run", "hide", "escape", "trap", "betray",
+    "love", "hate", "sorry", "promise", "remember", "forget", "finally", "now",
+    "please", "help", "careful", "believe", "mistake", "wrong", "real", "fake",
+    "money", "power", "king", "boss", "police", "prison", "gun", "shoot",
+}
+
+
+def build_suggested_hook(title: str = "", snippet: str = "", viral_tag: str = "") -> str:
+    """Create a punchy 4-8 word TikTok/Shorts hook overlay."""
+    if snippet:
+        clean = re.sub(r"\s+", " ", snippet).strip().strip('"').strip("'")
+        words = clean.split()
+        if 3 <= len(words) <= 9:
+            return f'"{clean.upper()}"'
+        if len(words) > 9:
+            return f'"{" ".join(words[:8]).upper()}..."'
+    base = re.sub(r"\([^)]*\)|\[[^\]]*\]", "", title or "").split("|")[0].split("-")[0].strip()
+    if "Climax" in viral_tag or "Surge" in viral_tag:
+        return f"WAIT FOR THIS SCENE ({base[:24].upper()})" if base else "WAIT FOR THE CLIMAX"
+    if "Twist" in viral_tag or "Dialogue" in viral_tag:
+        return f"THIS MOMENT CHANGED EVERYTHING"
+    return f"INSANE SCENE: {base[:26].upper()}" if base else "WATCH TILL THE END"
+
+
 def detect_viral_highlights(
     file_path: Path,
     meta: dict,
     target_duration: int = 75,
     heatmap: Optional[List[dict]] = None,
+    title: str = "",
 ) -> List[dict]:
     duration = meta["duration"]
     if duration <= 5:
@@ -225,7 +260,9 @@ def detect_viral_highlights(
                 "end": round(duration, 2),
                 "duration": round(duration, 2),
                 "score": 90,
+                "viral_tag": "Short Clip",
                 "reason": "Full short clip",
+                "suggested_hook": build_suggested_hook(title),
             }
         ]
 
@@ -243,14 +280,19 @@ def detect_viral_highlights(
     max_e = max(energies) or 1.0
     norm_e = [e / max_e for e in energies]
 
-    # Dynamic contrast: compare each second to surrounding 20s baseline
+    # Dynamic contrast + tension-to-climax drop (quiet buildup followed by sudden spike)
     contrast = []
+    drop_scores = []
     for i in range(n_secs):
         lo = max(0, i - 10)
         hi = min(n_secs, i + 10)
         local_avg = sum(norm_e[lo:hi]) / max(1, hi - lo)
+        pre_lo = max(0, i - 8)
+        pre_avg = sum(norm_e[pre_lo:i]) / max(1, i - pre_lo) if i > pre_lo else local_avg
         spike = max(0.0, norm_e[i] - local_avg * 0.7)
-        contrast.append(0.55 * norm_e[i] + 0.45 * min(1.0, spike * 2.0))
+        drop = max(0.0, norm_e[i] - pre_avg * 1.35)
+        contrast.append(0.50 * norm_e[i] + 0.30 * min(1.0, spike * 2.0) + 0.20 * min(1.0, drop * 2.5))
+        drop_scores.append(drop)
 
     # Map YouTube Most-Replayed heatmap if available
     heat_sec = [0.0] * n_secs
@@ -267,7 +309,7 @@ def detect_viral_highlights(
     combined = []
     for i in range(n_secs):
         if has_heatmap:
-            combined.append(0.6 * heat_sec[i] + 0.4 * contrast[i])
+            combined.append(0.55 * heat_sec[i] + 0.45 * contrast[i])
         else:
             combined.append(contrast[i])
 
@@ -283,18 +325,19 @@ def detect_viral_highlights(
         avg_score = sum(seg) / len(seg)
         peak_score = max(seg)
         hook_score = sum(seg[: min(10, len(seg))]) / min(10, len(seg))
-        total_raw = 0.45 * avg_score + 0.35 * peak_score + 0.20 * hook_score
-        candidates.append((total_raw, start, end, peak_score, hook_score, has_heatmap and max(heat_sec[start:end]) > 0.5))
+        payoff_score = max(seg[-min(15, len(seg)):])
+        max_drop = max(drop_scores[start:end]) if drop_scores[start:end] else 0.0
+        total_raw = 0.38 * avg_score + 0.28 * peak_score + 0.20 * hook_score + 0.14 * payoff_score
+        candidates.append((total_raw, start, end, peak_score, hook_score, max_drop, has_heatmap and max(heat_sec[start:end]) > 0.5))
 
     if not candidates:
-        candidates.append((0.8, 0, min(n_secs, win), 0.8, 0.8, False))
+        candidates.append((0.8, 0, min(n_secs, win), 0.8, 0.8, 0.0, False))
 
     candidates.sort(key=lambda x: x[0], reverse=True)
     top_raw = candidates[0][0] or 1.0
 
     selected = []
-    for raw, start, end, peak, hook, is_hot in candidates:
-        # Avoid overlapping already picked windows by > 25%
+    for raw, start, end, peak, hook, max_drop, is_hot in candidates:
         overlap = False
         for s in selected:
             ov = min(end, s["end"]) - max(start, s["start"])
@@ -304,14 +347,20 @@ def detect_viral_highlights(
         if overlap:
             continue
 
-        rel = int(round(72 + 26 * (raw / top_raw)))
-        score = max(70, min(99, rel))
+        rel = int(round(74 + 25 * (raw / top_raw)))
+        score = max(72, min(99, rel))
         if is_hot:
-            reason = "High replay spike + strong audio intensity"
+            viral_tag = "Most Replayed + Surge"
+            reason = "High viewer replay spike + strong audio climax"
+        elif max_drop > 0.25:
+            viral_tag = "Climax Drop"
+            reason = "Quiet tension buildup into sudden climax surge"
         elif hook > 0.55:
-            reason = "Strong opening hook + sustained energy"
+            viral_tag = "Strong Hook"
+            reason = "High-energy opening hook + sustained pacing"
         else:
-            reason = "Dynamic audio climax & pacing peak"
+            viral_tag = "Pacing Peak"
+            reason = "Dynamic audio intensity & retention peak"
 
         selected.append(
             {
@@ -320,7 +369,9 @@ def detect_viral_highlights(
                 "end": float(min(round(duration, 2), end)),
                 "duration": round(min(duration, end) - start, 2),
                 "score": score,
+                "viral_tag": viral_tag,
                 "reason": reason,
+                "suggested_hook": build_suggested_hook(title, "", viral_tag),
             }
         )
         if len(selected) >= 5:
@@ -416,7 +467,148 @@ def transcribe_segment_chunks(wav_path: Path) -> List[dict]:
     return events
 
 
-def probe_sparse_audio_energy(audio_url: str, headers: dict, duration: float, num_probes: int = 10) -> Dict[int, float]:
+def fetch_transcript_from_info(info: dict) -> List[dict]:
+    """Fetch and parse JSON3/VTT subtitles from yt-dlp info dict without downloading video."""
+    sub_sources = []
+    for key in ("subtitles", "automatic_captions"):
+        subs = info.get(key) or {}
+        for lang in ("en", "en-US", "en-GB", "hi"):
+            if lang in subs and subs[lang]:
+                sub_sources.append(subs[lang])
+        if not sub_sources and subs:
+            first_lang = next(iter(subs.values()), [])
+            if first_lang:
+                sub_sources.append(first_lang)
+
+    for entries in sub_sources:
+        # Prefer json3 for exact word/segment timing
+        chosen = next((e for e in entries if e.get("ext") == "json3" and e.get("url")), None)
+        if not chosen:
+            chosen = next((e for e in entries if e.get("ext") == "vtt" and e.get("url")), None)
+        if not chosen:
+            continue
+        try:
+            req = urllib.request.Request(
+                chosen["url"],
+                headers={"User-Agent": "Mozilla/5.0"},
+            )
+            with urllib.request.urlopen(req, timeout=6) as resp:
+                raw = resp.read().decode("utf-8", errors="ignore")
+            if chosen.get("ext") == "json3":
+                data = json.loads(raw)
+                lines = []
+                for ev in data.get("events", []):
+                    t_ms = ev.get("tStartMs")
+                    d_ms = ev.get("dDurationMs", 2500)
+                    segs = ev.get("segs") or []
+                    txt = "".join(s.get("utf8", "") for s in segs).replace("\n", " ").strip()
+                    if t_ms is not None and txt and not txt.startswith("["):
+                        lines.append({
+                            "start": t_ms / 1000.0,
+                            "end": (t_ms + d_ms) / 1000.0,
+                            "text": txt,
+                        })
+                if lines:
+                    return lines
+            else:
+                # Basic VTT parser
+                lines = []
+                blocks = re.split(r"\r?\n\r?\n", raw)
+                for blk in blocks:
+                    m = re.search(r"(\d+:)?(\d{2}):(\d{2}\.\d{3})\s*-->\s*(\d+:)?(\d{2}):(\d{2}\.\d{3})", blk)
+                    if not m:
+                        continue
+                    sh = int((m.group(1) or "0:").rstrip(":"))
+                    sm, ss = int(m.group(2)), float(m.group(3))
+                    eh = int((m.group(4) or "0:").rstrip(":"))
+                    em, es = int(m.group(5)), float(m.group(6))
+                    text_part = re.sub(r"<[^>]+>", "", " ".join(blk.splitlines()[1:])).strip()
+                    if text_part and not text_part.startswith("["):
+                        lines.append({
+                            "start": sh * 3600 + sm * 60 + ss,
+                            "end": eh * 3600 + em * 60 + es,
+                            "text": text_part,
+                        })
+                if lines:
+                    return lines
+        except Exception:
+            continue
+    return []
+
+
+def score_transcript_viral_windows(transcript: List[dict], duration: float, win: int) -> List[dict]:
+    """Score sliding windows across a transcript for hook strength, dialogue intensity, and payoff."""
+    if not transcript or duration <= 10:
+        return []
+
+    n_secs = max(1, int(duration))
+    step = 5 if n_secs > win + 20 else 2
+    max_start = max(0, n_secs - win)
+    scored = []
+
+    for start in range(0, max_start + 1, step):
+        end = min(duration, start + win)
+        win_lines = [ln for ln in transcript if ln["end"] >= start and ln["start"] <= end]
+        if not win_lines:
+            continue
+
+        hook_lines = [ln for ln in win_lines if ln["start"] <= start + 12.0]
+        payoff_lines = [ln for ln in win_lines if ln["end"] >= end - 12.0]
+
+        def _text_score(lines_sub: List[dict]) -> Tuple[float, str]:
+            sc = 0.0
+            best_line = ""
+            best_line_sc = -1.0
+            for ln in lines_sub:
+                t = ln["text"]
+                low = t.lower()
+                words = re.findall(r"[a-z']+", low)
+                hits = sum(1 for w in words if w in VIRAL_HOOK_WORDS)
+                q_bonus = 1.5 * t.count("?") + 1.2 * t.count("!")
+                line_sc = hits * 1.6 + q_bonus + min(1.0, len(words) / 10.0) * 0.4
+                sc += line_sc
+                if line_sc > best_line_sc and len(words) >= 3:
+                    best_line_sc = line_sc
+                    best_line = t
+            return sc, best_line
+
+        hook_sc, hook_snippet = _text_score(hook_lines)
+        payoff_sc, _ = _text_score(payoff_lines)
+        body_sc, top_snippet = _text_score(win_lines)
+
+        # Rapid dialogue pacing (lines per 10 seconds)
+        density = len(win_lines) / max(1.0, (end - start) / 10.0)
+        raw = 0.40 * min(12.0, hook_sc) + 0.30 * min(20.0, body_sc) + 0.15 * min(10.0, payoff_sc) + 0.15 * min(6.0, density)
+
+        # Snap start cleanly to the opening sentence if close
+        snapped_start = float(start)
+        if hook_lines:
+            first_st = hook_lines[0]["start"]
+            if abs(first_st - start) <= 4.0:
+                snapped_start = max(0.0, round(first_st - 0.5, 1))
+        snapped_end = min(round(duration, 2), round(snapped_start + win, 1))
+
+        if hook_sc >= 3.0 and density >= 2.2:
+            tag = "Viral Hook + Dialogue"
+        elif hook_sc >= 2.5:
+            tag = "Curiosity / Shock Hook"
+        elif density >= 2.5:
+            tag = "Intense Rapid Dialogue"
+        else:
+            tag = "Story Twist Moment"
+
+        scored.append({
+            "raw": raw,
+            "start": snapped_start,
+            "end": snapped_end,
+            "viral_tag": tag,
+            "snippet": hook_snippet or top_snippet,
+        })
+
+    return scored
+
+
+def probe_sparse_audio_energy(audio_url: str, headers: dict, duration: float, num_probes: int = 16) -> Dict[int, float]:
     """Sample tiny 2-second audio slices across a remote stream without downloading the movie."""
     if not audio_url or duration <= 20:
         return {}
@@ -430,12 +622,12 @@ def probe_sparse_audio_energy(audio_url: str, headers: dict, duration: float, nu
         if extra:
             header_args.extend(["-headers", extra])
 
-    step = max(10.0, (duration - 5.0) / num_probes)
+    step = max(8.0, (duration - 5.0) / num_probes)
     scores: Dict[int, float] = {}
     started_at = time.time()
 
     for idx in range(num_probes):
-        if time.time() - started_at > 10.0:
+        if time.time() - started_at > 12.0:
             break
         ts = int(min(max(0, duration - 4), idx * step))
         cmd = [
@@ -468,16 +660,27 @@ def detect_remote_highlights(
     heatmap: Optional[List[dict]] = None,
     chapters: Optional[List[dict]] = None,
     sparse_scores: Optional[Dict[int, float]] = None,
+    transcript: Optional[List[dict]] = None,
+    title: str = "",
 ) -> List[dict]:
     if duration <= 5:
-        return [{"id": 1, "start": 0.0, "end": round(duration, 2), "duration": round(duration, 2), "score": 90, "reason": "Full short clip"}]
+        return [{
+            "id": 1,
+            "start": 0.0,
+            "end": round(duration, 2),
+            "duration": round(duration, 2),
+            "score": 90,
+            "viral_tag": "Short Clip",
+            "reason": "Full short clip",
+            "suggested_hook": build_suggested_hook(title),
+        }]
 
     win = max(15, int(duration)) if duration <= 120 else max(60, min(120, int(target_duration)))
     n_secs = max(1, int(duration))
 
-    # 1. Use YouTube Most-Replayed heatmap if available
+    # Build normalized per-second signals
+    heat_sec = [0.0] * n_secs
     if heatmap:
-        heat_sec = [0.0] * n_secs
         for pt in heatmap:
             s_idx = max(0, min(n_secs - 1, int(pt.get("start_time", 0))))
             e_idx = max(s_idx + 1, min(n_secs, int(pt.get("end_time", s_idx + 1))))
@@ -485,18 +688,74 @@ def detect_remote_highlights(
             for idx in range(s_idx, e_idx):
                 heat_sec[idx] = max(heat_sec[idx], val)
 
+    # Audio climax contrast from sparse probes
+    audio_candidates = []
+    if sparse_scores:
+        ordered = sorted(sparse_scores.items(), key=lambda x: x[0])
+        vals = [v for _, v in ordered]
+        max_rms = max(vals) or 1.0
+        for i, (ts, rms) in enumerate(ordered):
+            prev_rms = ordered[i - 1][1] if i > 0 else rms
+            contrast_boost = max(0.0, (rms - prev_rms * 0.85) / max_rms)
+            combined_audio = 0.65 * (rms / max_rms) + 0.35 * contrast_boost
+            audio_candidates.append((combined_audio, ts, contrast_boost > 0.2))
+
+    # Transcript viral windows
+    tx_windows = score_transcript_viral_windows(transcript or [], duration, win)
+
+    # Unified candidate pool: fuse heatmap + transcript + audio contrast
+    fused = []
+    if tx_windows:
+        top_tx = max(w["raw"] for w in tx_windows) or 1.0
+        for w in tx_windows:
+            st_i = max(0, min(n_secs - 1, int(w["start"])))
+            en_i = max(st_i + 1, min(n_secs, int(w["end"])))
+            h_seg = heat_sec[st_i:en_i]
+            h_val = (0.55 * (sum(h_seg) / len(h_seg)) + 0.45 * max(h_seg)) if (heatmap and h_seg) else 0.0
+            a_val = 0.0
+            if audio_candidates:
+                near = [sc for sc, ts, _ in audio_candidates if w["start"] - 10 <= ts <= w["end"] + 10]
+                if near:
+                    a_val = max(near)
+            tx_norm = w["raw"] / top_tx
+            if heatmap:
+                total = 0.45 * h_val + 0.40 * tx_norm + 0.15 * a_val
+            else:
+                total = 0.68 * tx_norm + 0.32 * a_val
+            tag = "Most Replayed + Hook" if (heatmap and h_val > 0.55) else w["viral_tag"]
+            reason = f"{tag}" + (f' — "{w["snippet"][:55]}"' if w.get("snippet") else "")
+            fused.append((total, w["start"], w["end"], tag, reason, w.get("snippet", "")))
+
+    # Add pure heatmap peaks if no transcript or to complement
+    if heatmap and not tx_windows:
         step = 5 if n_secs > win + 20 else 2
-        candidates = []
         for start in range(0, max(0, n_secs - win) + 1, step):
             end = min(n_secs, start + win)
             seg = heat_sec[start:end]
             if seg:
-                raw = 0.55 * (sum(seg) / len(seg)) + 0.45 * max(seg)
-                candidates.append((raw, start, end))
-        candidates.sort(key=lambda x: x[0], reverse=True)
-        top_raw = candidates[0][0] or 1.0
+                h_val = 0.55 * (sum(seg) / len(seg)) + 0.45 * max(seg)
+                a_val = 0.0
+                if audio_candidates:
+                    near = [sc for sc, ts, _ in audio_candidates if start - 10 <= ts <= end + 10]
+                    if near:
+                        a_val = max(near)
+                total = 0.75 * h_val + 0.25 * a_val
+                fused.append((total, float(start), float(min(round(duration, 2), end)), "Most Replayed Peak", "High YouTube viewer replay retention peak", ""))
+
+    # Add audio climax peaks
+    if not tx_windows and not heatmap and audio_candidates:
+        for sc, ts, is_surge in sorted(audio_candidates, key=lambda x: x[0], reverse=True):
+            start = max(0.0, min(max(0.0, duration - win), float(ts) - win * 0.35))
+            end = min(duration, start + win)
+            tag = "Climax Audio Surge" if is_surge else "High Intensity Peak"
+            reason = "Quiet buildup into sudden action/climax surge" if is_surge else "High audio energy peak (sampled without full download)"
+            fused.append((sc, round(start, 1), round(end, 2), tag, reason, ""))
+
+    if fused:
+        fused.sort(key=lambda x: x[0], reverse=True)
+        top_raw = fused[0][0] or 1.0
         selected = []
-        for raw, start, end in candidates:
+        for raw, start, end, tag, reason, snippet in fused:
             if any(min(end, s["end"]) - max(start, s["start"]) > win * 0.25 for s in selected):
                 continue
             selected.append({
@@ -505,52 +764,36 @@ def detect_remote_highlights(
                 "end": float(min(round(duration, 2), end)),
                 "duration": round(min(duration, end) - start, 2),
                 "score": max(75, min(99, int(round(75 + 24 * (raw / top_raw))))),
-                "reason": "High YouTube viewer replay retention peak",
+                "viral_tag": tag,
+                "reason": reason,
+                "suggested_hook": build_suggested_hook(title, snippet, tag),
             })
             if len(selected) >= 5:
                 break
         if selected:
             return selected
 
-    # 2. Use sparse audio energy probes if available
-    if sparse_scores:
-        ranked = sorted(sparse_scores.items(), key=lambda x: x[1], reverse=True)
-        top_rms = ranked[0][1] or 1.0
-        selected = []
-        for ts, rms in ranked:
-            start = max(0, min(max(0, int(duration) - win), ts - int(win * 0.35)))
-            end = min(duration, start + win)
-            if any(min(end, s["end"]) - max(start, s["start"]) > win * 0.25 for s in selected):
-                continue
-            selected.append({
-                "id": len(selected) + 1,
-                "start": float(start),
-                "end": float(round(end, 2)),
-                "duration": round(end - start, 2),
-                "score": max(74, min(97, int(round(74 + 23 * (rms / top_rms))))),
-                "reason": "High audio energy peak (sampled without full download)",
-            })
-            if len(selected) >= 4:
-                break
-        if selected:
-            return selected
-
-    # 3. Fallback: chapters or balanced pacing segments across the video
+    # Fallback: chapters or balanced pacing segments across the video
     anchors = []
     if chapters:
         for ch in chapters[:6]:
             st = float(ch.get("start_time", 0) or 0)
-            title = ch.get("title") or "Chapter highlight"
-            anchors.append((st, f"Chapter: {title[:40]}", 86))
+            ch_title = ch.get("title") or "Chapter highlight"
+            anchors.append((st, "Chapter Highlight", f"Chapter: {ch_title[:40]}", 86))
     else:
         max_st = max(0.0, duration - win)
-        fractions = [(0.0, "Opening hook", 88), (0.25, "Early buildup", 85), (0.55, "Midpoint climax", 91), (0.78, "Late finale peak", 89)]
-        for frac, label, sc in fractions:
+        fractions = [
+            (0.0, "Opening Hook", "Opening hook scene", 88),
+            (0.25, "Early Buildup", "Early story buildup", 85),
+            (0.55, "Midpoint Climax", "Midpoint climax confrontation", 91),
+            (0.78, "Finale Peak", "Late finale peak", 89),
+        ]
+        for frac, tag, label, sc in fractions:
             st = round(min(max_st, max_st * frac), 1)
-            anchors.append((st, label, sc))
+            anchors.append((st, tag, label, sc))
 
     selected = []
-    for st, reason, sc in anchors:
+    for st, tag, reason, sc in anchors:
         end = min(duration, st + win)
         if any(min(end, s["end"]) - max(st, s["start"]) > win * 0.25 for s in selected):
             continue
@@ -560,7 +803,9 @@ def detect_remote_highlights(
             "end": float(round(end, 2)),
             "duration": round(end - st, 2),
             "score": sc,
+            "viral_tag": tag,
             "reason": reason,
+            "suggested_hook": build_suggested_hook(title, "", tag),
         })
         if len(selected) >= 4:
             break
@@ -622,11 +867,23 @@ def inspect_url_sync(job_id: str, url: str, target_duration: int):
 
         sparse_scores = {}
         if not heatmap and audio_url and duration > 25:
-            job["progress"] = 60
-            job["message"] = "Sampling audio peaks (streaming only ~1 MB)..."
+            job["progress"] = 55
+            job["message"] = "Sampling audio peaks for climax detection..."
             sparse_scores = probe_sparse_audio_energy(audio_url, audio_headers, duration)
 
-        highlights = detect_remote_highlights(duration, target_duration, heatmap, chapters, sparse_scores)
+        job["progress"] = 75
+        job["message"] = "Analyzing transcript hooks & viral moments..."
+        transcript = fetch_transcript_from_info(info)
+
+        highlights = detect_remote_highlights(
+            duration=duration,
+            target_duration=target_duration,
+            heatmap=heatmap,
+            chapters=chapters,
+            sparse_scores=sparse_scores,
+            transcript=transcript,
+            title=title,
+        )
 
         job["source_mode"] = "remote"
         job["title"] = title
@@ -641,7 +898,7 @@ def inspect_url_sync(job_id: str, url: str, target_duration: int):
         job["highlights"] = highlights
         job["status"] = "ready"
         job["progress"] = 100
-        job["message"] = f"Ready in fast stream mode! Found {len(highlights)} highlight(s) without downloading full movie."
+        job["message"] = f"Viral AI ready! Found {len(highlights)} high-potential clip(s)."
         save_state()
     except Exception as exc:
         job["status"] = "error"
@@ -649,32 +906,64 @@ def inspect_url_sync(job_id: str, url: str, target_duration: int):
         save_state()
 
 
-def download_range_slice_sync(url: str, start: float, end: float, out_prefix: Path) -> Path:
+def download_full_cached_sync(job_id: str, url: str) -> Path:
+    """Download <=12min clip/scene once at full speed so clipping is fast & reusable."""
+    import yt_dlp
+
+    out_tmpl = str(DOWNLOADS_DIR / f"{job_id}.%(ext)s")
+    opts = {
+        "format": "bestvideo[height<=1080][ext=mp4]+bestaudio[ext=m4a]/best[height<=1080][ext=mp4]/best[height<=1080]/best",
+        "outtmpl": out_tmpl,
+        "merge_output_format": "mp4",
+        "noplaylist": True,
+        "quiet": True,
+        "no_warnings": True,
+        "retries": 3,
+        "cachedir": str(CACHE_DIR / "yt-dlp"),
+    }
+    with yt_dlp.YoutubeDL(opts) as ydl:
+        ydl.download([url])
+
+    mp4 = DOWNLOADS_DIR / f"{job_id}.mp4"
+    if mp4.exists():
+        return mp4
+    matches = [p for p in DOWNLOADS_DIR.glob(f"{job_id}.*") if not p.name.endswith(".part")]
+    if not matches:
+        raise RuntimeError("Download completed but video file was missing.")
+    return matches[0]
+
+
+def download_range_slice_sync(url: str, start: float, end: float, out_prefix: Path) -> Tuple[Path, float]:
+    """Fast keyframe-copy slice download with 3s pre-roll padding (avoids slow 0.18x remote re-encoding)."""
     import yt_dlp
     from yt_dlp.utils import download_range_func
+
+    pad_before = min(3.0, max(0.0, start))
+    dl_start = max(0.0, start - pad_before)
+    dl_end = max(dl_start + 2.0, end + 2.0)
 
     out_tmpl = str(out_prefix) + ".%(ext)s"
     opts = {
         "format": "bestvideo[height<=1080][ext=mp4]+bestaudio[ext=m4a]/best[height<=1080][ext=mp4]/best[height<=1080]/best",
         "outtmpl": out_tmpl,
         "merge_output_format": "mp4",
-        "download_ranges": download_range_func(None, [(max(0.0, start), max(start + 1.0, end))]),
-        "force_keyframes_at_cuts": True,
+        "download_ranges": download_range_func(None, [(dl_start, dl_end)]),
         "noplaylist": True,
         "quiet": True,
         "no_warnings": True,
+        "retries": 3,
         "cachedir": str(CACHE_DIR / "yt-dlp"),
     }
     with yt_dlp.YoutubeDL(opts) as ydl:
         ydl.download([url])
 
     mp4 = Path(str(out_prefix) + ".mp4")
-    if mp4.exists():
-        return mp4
-    matches = list(out_prefix.parent.glob(f"{out_prefix.name}.*"))
+    if mp4.exists() and mp4.stat().st_size > 10000:
+        return mp4, pad_before
+    matches = [p for p in out_prefix.parent.glob(f"{out_prefix.name}.*") if not p.name.endswith(".part")]
     if not matches:
         raise RuntimeError("Range download completed but slice file was missing.")
-    return matches[0]
+    return matches[0], pad_before
 
 
 def download_from_url_sync(job_id: str, url: str, target_duration: int):
@@ -737,7 +1026,9 @@ def analyze_job_sync(job_id: str, file_path: Path, target_duration: int, heatmap
         job["message"] = "Analyzing audio peaks & viral moments..."
 
         meta = probe_video(file_path)
-        highlights = detect_viral_highlights(file_path, meta, target_duration, heatmap)
+        highlights = detect_viral_highlights(
+            file_path, meta, target_duration, heatmap, title=job.get("title", "")
+        )
 
         job["duration"] = meta["duration"]
         job["width"] = meta["width"]
@@ -774,13 +1065,22 @@ def render_clip_sync(clip_id: str, job_id: str, req: ExportRequest):
             clip_start = start
             clip["progress"] = 15
             clip["message"] = "Preparing local video segment..."
+        elif 0 < total_dur <= 720:
+            clip["progress"] = 12
+            clip["message"] = "Downloading video for fast clipping (cached for instant re-clips)..."
+            cached_path = download_full_cached_sync(job_id, job["source_url"])
+            job["file_path"] = str(cached_path)
+            job["source_mode"] = "local"
+            job["has_direct_preview"] = True
+            save_state()
+            src_path = cached_path
+            clip_start = start
         else:
             clip["progress"] = 10
-            clip["message"] = f"Downloading only {int(round(duration))}s clip segment..."
+            clip["message"] = f"Fast-fetching {int(round(duration))}s clip segment..."
             raw_prefix = CLIPS_DIR / f"{clip_id}_raw"
-            temp_raw = download_range_slice_sync(job["source_url"], start, end, raw_prefix)
+            temp_raw, clip_start = download_range_slice_sync(job["source_url"], start, end, raw_prefix)
             src_path = temp_raw
-            clip_start = 0.0
 
         caption_events: List[dict] = []
         if req.burn_captions and job.get("has_audio", True):
@@ -1097,6 +1397,32 @@ async def ingest_url(req: IngestUrlRequest):
     return {"job_id": job_id}
 
 
+@app.post("/api/ingest/local")
+async def ingest_local(req: IngestLocalRequest):
+    file_path = Path(req.file_path.strip().strip('"'))
+    if not file_path.exists() or not file_path.is_file():
+        raise HTTPException(status_code=404, detail="Local video file not found.")
+
+    job_id = uuid.uuid4().hex[:10]
+    JOBS[job_id] = {
+        "job_id": job_id,
+        "source_mode": "local",
+        "has_direct_preview": True,
+        "title": file_path.stem,
+        "file_path": str(file_path),
+        "status": "analyzing",
+        "progress": 50,
+        "message": "Scanning local movie for viral moments...",
+        "highlights": [],
+        "created_at": time.time(),
+    }
+    save_state()
+
+    loop = asyncio.get_running_loop()
+    loop.run_in_executor(None, analyze_job_sync, job_id, file_path, req.target_duration)
+    return {"job_id": job_id}
+
+
 @app.post("/api/ingest/upload")
 async def ingest_upload(request: Request):
     raw_name = request.headers.get("x-filename", "uploaded_video.mp4")
@@ -1206,6 +1532,50 @@ async def export_clip(job_id: str, req: ExportRequest):
     loop = asyncio.get_running_loop()
     loop.run_in_executor(None, render_clip_sync, clip_id, job_id, req)
     return {"clip_id": clip_id}
+
+
+@app.post("/api/jobs/{job_id}/auto-clip")
+async def auto_clip_viral_moments(job_id: str, req: AutoClipRequest):
+    """Automatically render the top N highest-scoring viral moments for this video."""
+    job = JOBS.get(job_id)
+    if not job or job.get("status") != "ready":
+        raise HTTPException(status_code=400, detail="Video is not ready for clipping yet.")
+    highlights = job.get("highlights") or []
+    if not highlights:
+        raise HTTPException(status_code=400, detail="No viral highlights detected for this video.")
+
+    top_n = highlights[: max(1, min(5, req.count))]
+    clip_ids = []
+    loop = asyncio.get_running_loop()
+
+    for h in top_n:
+        clip_id = f"clip_{uuid.uuid4().hex[:8]}"
+        hook = h.get("suggested_hook") or build_suggested_hook(job.get("title", ""), "", h.get("viral_tag", ""))
+        CLIPS[clip_id] = {
+            "clip_id": clip_id,
+            "job_id": job_id,
+            "title": job.get("title", "Clip"),
+            "start": float(h["start"]),
+            "end": float(h["end"]),
+            "aspect_mode": req.aspect_mode,
+            "status": "rendering",
+            "progress": 5,
+            "message": f"Queued Viral #{h['id']} ({h.get('viral_tag', 'Peak')})...",
+            "created_at": time.time(),
+        }
+        clip_ids.append(clip_id)
+        exp_req = ExportRequest(
+            start=float(h["start"]),
+            end=float(h["end"]),
+            aspect_mode=req.aspect_mode,
+            hook_text=hook,
+            cta_text=req.cta_text,
+            burn_captions=req.burn_captions,
+        )
+        loop.run_in_executor(None, render_clip_sync, clip_id, job_id, exp_req)
+
+    save_state()
+    return {"clip_ids": clip_ids, "count": len(clip_ids)}
 
 
 @app.get("/api/clips/{clip_id}")
