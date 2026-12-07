@@ -88,18 +88,18 @@
         </div>
       </div>
 
-      <!-- Quick TMDB Trailer Finder -->
+      <!-- Quick Website Movie & Trailer Finder -->
       <div class="mt-4 pt-4 border-t border-gray-800/80">
         <div class="flex flex-wrap items-center gap-2">
-          <span class="text-xs font-semibold text-gray-400 uppercase tracking-wider">Quick Movie Trailer (TMDB):</span>
-          <input id="tmdbQuery" type="text" placeholder="Search movie or series title..."
-            class="bg-[#0f1014] border border-gray-700 rounded-lg px-3 py-1.5 text-xs text-white w-60 focus:outline-none focus:border-neon"
+          <span class="text-xs font-semibold text-neon uppercase tracking-wider"><i class="fas fa-globe mr-1"></i>Clip Movie from Website (TMDB):</span>
+          <input id="tmdbQuery" type="text" placeholder="Search movie or series (e.g. Inception, Avengers)..."
+            class="bg-[#0f1014] border border-gray-700 rounded-lg px-3 py-1.5 text-xs text-white w-64 focus:outline-none focus:border-neon"
             onkeydown="if(event.key==='Enter') searchTmdb()" />
-          <button onclick="searchTmdb()" class="bg-[#1a1c24] hover:bg-[#252833] border border-gray-700 px-3 py-1.5 rounded-lg text-xs font-semibold transition">
-            <i class="fas fa-search mr-1 text-neon"></i> Find Trailer
+          <button onclick="searchTmdb()" class="bg-neon/15 hover:bg-neon/30 border border-neon/40 text-neon px-3 py-1.5 rounded-lg text-xs font-semibold transition">
+            <i class="fas fa-search mr-1"></i> Find Movie
           </button>
         </div>
-        <div id="tmdbResults" class="grid grid-cols-2 md:grid-cols-6 gap-2.5 mt-3 hidden"></div>
+        <div id="tmdbResults" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2.5 mt-3 hidden"></div>
       </div>
 
       <!-- 🎬 Movie Scene Clip Finder (YouTube) -->
@@ -651,26 +651,62 @@
       startJobPolling(data.job_id);
     }
 
+    async function ingestWebsiteMovie(item) {
+      const target = parseInt(document.getElementById('targetDuration').value, 10) || 75;
+      showJobBanner(`Connecting to movie website for ${item.title}...`, 10);
+      document.getElementById('ctaText').value = `Watch ${item.title} full movie -> cinelyx.blogspot.com`;
+      const res = await fetch('/api/ingest/website-movie', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          tmdb_id: String(item.tmdb_id || item.id),
+          media_type: item.media_type || item.type || 'movie',
+          title: item.title || 'Movie',
+          year: item.year || '',
+          target_duration: target,
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) return alert(data.detail || 'Failed to load website movie');
+      startJobPolling(data.job_id);
+    }
+
     async function searchTmdb() {
       const q = document.getElementById('tmdbQuery').value.trim();
       if (q.length < 2) return;
       const box = document.getElementById('tmdbResults');
       box.classList.remove('hidden');
-      box.innerHTML = '<div class="col-span-full text-xs text-gray-400">Searching TMDB trailers...</div>';
+      box.innerHTML = '<div class="col-span-full text-xs text-gray-400">Searching movie website catalog...</div>';
 
       const res = await fetch(`/api/tmdb/search?q=${encodeURIComponent(q)}`);
       const data = await res.json();
       box.innerHTML = '';
       if (!data.results || !data.results.length) {
-        box.innerHTML = '<div class="col-span-full text-xs text-gray-400">No official trailers found.</div>';
+        box.innerHTML = '<div class="col-span-full text-xs text-gray-400">No movies found.</div>';
         return;
       }
 
       data.results.forEach(item => {
-        const card = document.createElement('button');
-        card.type = 'button';
-        card.className = 'text-left bg-[#0f1014] hover:border-neon border border-gray-800 rounded-xl p-2 transition flex items-center gap-2';
-        card.onclick = () => {
+        const card = document.createElement('div');
+        card.className = 'bg-[#0f1014] hover:border-neon border border-gray-800 rounded-xl p-2.5 transition flex gap-2.5 items-center';
+        card.innerHTML = `
+          ${item.poster ? `<img src="${item.poster}" class="w-11 h-16 object-cover rounded shrink-0" />` : ''}
+          <div class="min-w-0 flex-1 space-y-1.5">
+            <div>
+              <p class="text-xs font-bold text-white truncate">${item.title}</p>
+              <p class="text-[11px] text-gray-400">${item.year || ''} • ${(item.media_type || item.type || 'movie').toUpperCase()}</p>
+            </div>
+            <div class="flex gap-1.5">
+              <button type="button" class="web-clip-btn flex-1 bg-neon text-black text-[10px] font-bold py-1 px-2 rounded hover:opacity-90 transition">
+                <i class="fas fa-film mr-1"></i>Clip Website
+              </button>
+              <button type="button" class="alt-clip-btn bg-[#1a1c24] border border-gray-700 text-gray-200 text-[10px] font-semibold py-1 px-2 rounded hover:border-orange-400 transition">
+                ${item.has_trailer ? 'Trailer' : 'YT'}
+              </button>
+            </div>
+          </div>`;
+        card.querySelector('.web-clip-btn').onclick = () => ingestWebsiteMovie(item);
+        card.querySelector('.alt-clip-btn').onclick = () => {
           if (item.has_trailer && item.trailer_url) {
             document.getElementById('videoUrlInput').value = item.trailer_url;
             ingestUrl();
@@ -679,13 +715,6 @@
             searchMovieClips();
           }
         };
-        const badgeTxt = item.has_trailer ? 'Trailer' : 'Find Scenes';
-        card.innerHTML = `
-          ${item.poster ? `<img src="${item.poster}" class="w-10 h-14 object-cover rounded" />` : ''}
-          <div class="min-w-0">
-            <p class="text-xs font-bold text-white truncate">${item.title}</p>
-            <p class="text-[11px] text-gray-400">${item.year || ''} • ${badgeTxt}</p>
-          </div>`;
         box.appendChild(card);
       });
     }

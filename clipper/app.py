@@ -120,6 +120,17 @@ class IngestLocalRequest(BaseModel):
     target_duration: int = 75
 
 
+class IngestWebsiteMovieRequest(BaseModel):
+    tmdb_id: str
+    media_type: str = "movie"
+    title: str = "Movie"
+    year: str = ""
+    season: int = 1
+    episode: int = 1
+    lang: str = ""
+    target_duration: int = 75
+
+
 class ExportRequest(BaseModel):
     start: float
     end: float
@@ -924,6 +935,273 @@ def inspect_url_sync(job_id: str, url: str, target_duration: int):
         save_state()
 
 
+def _ffmpeg_header_args(headers: Optional[dict]) -> List[str]:
+    args: List[str] = []
+    if not headers:
+        return args
+    ua = headers.get("User-Agent")
+    if ua:
+        args.extend(["-user_agent", ua])
+    extra = "".join(f"{k}: {v}\r\n" for k, v in headers.items() if k.lower() != "user-agent")
+    if extra:
+        args.extend(["-headers", extra])
+    return args
+
+
+def resolve_website_movie_stream_sync(
+    tmdb_id: str,
+    media_type: str = "movie",
+    season: int = 1,
+    episode: int = 1,
+    lang: str = "",
+) -> Tuple[str, dict]:
+    """Fetch embed servers from cinelyx-api worker and capture the real .m3u8/.mp4 stream via headless browser."""
+    import base64
+    from playwright.sync_api import sync_playwright
+
+    qs = urllib.parse.urlencode({
+        "action": "stream_sources",
+        "id": tmdb_id,
+        "type": media_type,
+        "s": season,
+        "e": episode,
+        "lang": lang,
+    })
+    api_url = f"https://cinelyx-api.surajjsingh0111.workers.dev/?{qs}"
+    req = urllib.request.Request(api_url, headers={"User-Agent": "Mozilla/5.0"})
+    with urllib.request.urlopen(req, timeout=12) as resp:
+        payload = json.loads(resp.read().decode("utf-8"))
+
+    servers = payload.get("servers") or []
+    if not servers:
+        raise RuntimeError("No streaming servers found on website for this title.")
+
+    # Prioritize servers most likely to expose clean HLS/MP4 quickly
+    def _rank(srv: dict) -> int:
+        lbl = (srv.get("label") or "").lower()
+        if "vidfast" in lbl:
+            return 0
+        if "autoembed" in lbl:
+            return 1
+        if "multi" in lbl:
+            return 2
+        if "fast hd" in lbl:
+            return 3
+        return 4
+
+    ordered = sorted(servers, key=_rank)
+    ua = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+
+    with sync_playwright() as p:
+        browser = None
+        if os.name == "nt":
+            for ch in ("msedge", "chrome", None):
+                try:
+                    browser = p.chromium.launch(headless=True, channel=ch) if ch else p.chromium.launch(headless=True)
+                    break
+                except Exception:
+                    continue
+        else:
+            browser = p.chromium.launch(headless=True, args=["--no-sandbox", "--disable-dev-shm-usage"])
+
+        if not browser:
+            raise RuntimeError("No headless browser available for website stream extraction.")
+
+        try:
+            for srv in ordered[:4]:
+                raw_data = srv.get("data") or ""
+                if not raw_data:
+                    continue
+                try:
+                    embed_url = base64.b64decode(raw_data).decode("utf-8", "ignore")
+                except Exception:
+                    continue
+                if not embed_url.startswith("http"):
+                    continue
+
+                found: List[Tuple[str, dict]] = []
+                ctx = browser.new_context(user_agent=ua)
+                page = ctx.new_page()
+
+                def _on_req(r):
+                    u = r.url
+                    low = u.lower()
+                    if any(ext in low for ext in (".m3u8", ".mp4", "master.txt")):
+                        if not any(bad in low for bad in ("google", "analytics", "doubleclick", "monetag")):
+                            parsed_emb = urllib.parse.urlparse(embed_url)
+                            emb_origin = f"{parsed_emb.scheme}://{parsed_emb.netloc}"
+                            ref = r.headers.get("referer") or f"{emb_origin}/"
+                            orig = r.headers.get("origin") or emb_origin
+                            found.append((u, {"User-Agent": ua, "Referer": ref, "Origin": orig}))
+
+                page.on("request", _on_req)
+                try:
+                    page.goto(embed_url, referer="https://cinelyx.blogspot.com/", wait_until="domcontentloaded", timeout=15000)
+                    for _ in range(16):
+                        if found:
+                            break
+                        page.wait_for_timeout(500)
+                    if not found:
+                        try:
+                            page.mouse.click(640, 360)
+                            for _ in range(6):
+                                if found:
+                                    break
+                                page.wait_for_timeout(500)
+                        except Exception:
+                            pass
+                except Exception:
+                    pass
+                finally:
+                    ctx.close()
+
+                if found:
+                    # Prefer master.m3u8 / .m3u8 over random mp4 ads
+                    m3u8 = next((item for item in found if ".m3u8" in item[0].lower()), None)
+                    return m3u8 or found[0]
+        finally:
+            browser.close()
+
+    raise RuntimeError("Website servers did not expose a playable stream. Try another movie or YouTube scene.")
+
+
+def probe_remote_stream(stream_url: str, headers: Optional[dict] = None) -> dict:
+    # Fast-path: parse HLS .m3u8 directly in Python (~1s) to avoid ffprobe hanging on multi-variant playlists
+    if ".m3u8" in stream_url.lower():
+        try:
+            req = urllib.request.Request(stream_url, headers=headers or {"User-Agent": "Mozilla/5.0"})
+            with urllib.request.urlopen(req, timeout=8) as resp:
+                txt = resp.read().decode("utf-8", errors="ignore")
+            if "#EXT-X-STREAM-INF" in txt:
+                # Pick highest-bandwidth/1080p variant playlist to measure duration
+                best_w, best_h, best_url = 1920, 1080, ""
+                lines = [ln.strip() for ln in txt.splitlines() if ln.strip()]
+                for i, ln in enumerate(lines):
+                    if ln.startswith("#EXT-X-STREAM-INF") and i + 1 < len(lines) and not lines[i + 1].startswith("#"):
+                        m_res = re.search(r"RESOLUTION=(\d+)x(\d+)", ln)
+                        w, h = (int(m_res.group(1)), int(m_res.group(2))) if m_res else (1920, 1080)
+                        cand = urllib.parse.urljoin(stream_url, lines[i + 1])
+                        if h >= best_h or not best_url:
+                            best_w, best_h, best_url = w, h, cand
+                if best_url:
+                    req2 = urllib.request.Request(best_url, headers=headers or {"User-Agent": "Mozilla/5.0"})
+                    with urllib.request.urlopen(req2, timeout=8) as r2:
+                        vtxt = r2.read().decode("utf-8", errors="ignore")
+                    durs = [float(x) for x in re.findall(r"#EXTINF:([\d.]+)", vtxt)]
+                    if durs:
+                        return {"duration": round(sum(durs), 2), "width": best_w, "height": best_h, "has_audio": True}
+            else:
+                durs = [float(x) for x in re.findall(r"#EXTINF:([\d.]+)", txt)]
+                if durs:
+                    return {"duration": round(sum(durs), 2), "width": 1920, "height": 1080, "has_audio": True}
+        except Exception:
+            pass
+
+    cmd = [
+        "ffprobe",
+        "-v", "error",
+        *_ffmpeg_header_args(headers),
+        "-show_entries", "format=duration:stream=codec_type,width,height",
+        "-of", "json",
+        stream_url,
+    ]
+    try:
+        res = subprocess.run(cmd, capture_output=True, text=True, timeout=12)
+        if res.returncode != 0:
+            return {"duration": 5400.0, "width": 1920, "height": 1080, "has_audio": True}
+        data = json.loads(res.stdout or "{}")
+        duration = float(data.get("format", {}).get("duration") or 5400.0)
+        width, height, has_audio = 1920, 1080, False
+        for s in data.get("streams", []):
+            if s.get("codec_type") == "video":
+                width = int(s.get("width") or 1920)
+                height = int(s.get("height") or 1080)
+            elif s.get("codec_type") == "audio":
+                has_audio = True
+        return {"duration": duration, "width": width, "height": height, "has_audio": has_audio or True}
+    except Exception:
+        return {"duration": 5400.0, "width": 1920, "height": 1080, "has_audio": True}
+
+
+def download_m3u8_slice_sync(stream_url: str, headers: dict, start: float, duration: float, out_path: Path) -> Path:
+    cmd = [
+        "ffmpeg", "-y", "-v", "error",
+        *_ffmpeg_header_args(headers),
+        "-ss", f"{max(0.0, start):.3f}",
+        "-t", f"{max(1.0, duration):.3f}",
+        "-i", stream_url,
+        "-c", "copy",
+        "-bsf:a", "aac_adtstoasc",
+        str(out_path),
+    ]
+    subprocess.run(cmd, check=True, timeout=180)
+    if not out_path.exists() or out_path.stat().st_size < 10000:
+        raise RuntimeError("Website stream slice download returned empty file.")
+    return out_path
+
+
+def inspect_website_movie_sync(job_id: str, req: IngestWebsiteMovieRequest):
+    job = JOBS[job_id]
+    try:
+        job["status"] = "analyzing"
+        job["progress"] = 20
+        job["message"] = f"Connecting to movie website for {req.title}..."
+
+        stream_url, headers = resolve_website_movie_stream_sync(
+            tmdb_id=req.tmdb_id,
+            media_type=req.media_type,
+            season=req.season,
+            episode=req.episode,
+            lang=req.lang,
+        )
+
+        job["progress"] = 50
+        job["message"] = "Reading full movie stream metadata..."
+        meta = probe_remote_stream(stream_url, headers)
+        duration = meta["duration"]
+
+        job["progress"] = 70
+        job["message"] = "Scanning movie audio peaks for viral climax moments..."
+        sparse_scores = probe_sparse_audio_energy(stream_url, headers, duration, num_probes=16)
+
+        highlights = detect_remote_highlights(
+            duration=duration,
+            target_duration=req.target_duration,
+            heatmap=None,
+            chapters=None,
+            sparse_scores=sparse_scores,
+            transcript=None,
+            title=req.title,
+        )
+
+        job["source_mode"] = "website_m3u8"
+        job["source_url"] = stream_url
+        job["preview_url"] = stream_url
+        job["preview_headers"] = headers
+        job["has_direct_preview"] = False
+        job["website_meta"] = {
+            "tmdb_id": req.tmdb_id,
+            "media_type": req.media_type,
+            "season": req.season,
+            "episode": req.episode,
+            "lang": req.lang,
+        }
+        job["title"] = f"{req.title} ({req.year})" if req.year else req.title
+        job["duration"] = duration
+        job["width"] = meta["width"]
+        job["height"] = meta["height"]
+        job["has_audio"] = meta["has_audio"]
+        job["highlights"] = highlights
+        job["status"] = "ready"
+        job["progress"] = 100
+        job["message"] = f"Movie website stream ready! Found {len(highlights)} viral moment(s) to clip."
+        save_state()
+    except Exception as exc:
+        job["status"] = "error"
+        job["message"] = f"Website stream failed: {exc}"
+        save_state()
+
+
 def download_full_cached_sync(job_id: str, url: str) -> Path:
     """Download <=12min clip/scene once at full speed so clipping is fast & reusable."""
     import yt_dlp
@@ -1069,6 +1347,33 @@ def render_clip_sync(clip_id: str, job_id: str, req: ExportRequest):
             clip_start = start
             clip["progress"] = 15
             clip["message"] = "Preparing local video segment..."
+        elif job.get("source_mode") == "website_m3u8":
+            clip["progress"] = 12
+            clip["message"] = f"Fetching {int(round(duration))}s clip from movie website stream..."
+            temp_raw = CLIPS_DIR / f"{clip_id}_raw.mp4"
+            headers = job.get("preview_headers") or {}
+            try:
+                download_m3u8_slice_sync(job["source_url"], headers, start, duration, temp_raw)
+            except Exception:
+                wm = job.get("website_meta") or {}
+                if wm.get("tmdb_id"):
+                    clip["message"] = "Refreshing movie website stream token..."
+                    new_url, new_headers = resolve_website_movie_stream_sync(
+                        tmdb_id=str(wm["tmdb_id"]),
+                        media_type=wm.get("media_type", "movie"),
+                        season=int(wm.get("season", 1)),
+                        episode=int(wm.get("episode", 1)),
+                        lang=wm.get("lang", ""),
+                    )
+                    job["source_url"] = new_url
+                    job["preview_url"] = new_url
+                    job["preview_headers"] = new_headers
+                    save_state()
+                    download_m3u8_slice_sync(new_url, new_headers, start, duration, temp_raw)
+                else:
+                    raise
+            src_path = temp_raw
+            clip_start = 0.0
         elif 0 < total_dur <= 720:
             clip["progress"] = 12
             clip["message"] = "Downloading video for fast clipping (cached for instant re-clips)..."
@@ -1439,6 +1744,26 @@ async def ingest_local(req: IngestLocalRequest):
 
     loop = asyncio.get_running_loop()
     loop.run_in_executor(None, analyze_job_sync, job_id, file_path, req.target_duration)
+    return {"job_id": job_id}
+
+
+@app.post("/api/ingest/website-movie")
+async def ingest_website_movie(req: IngestWebsiteMovieRequest):
+    job_id = uuid.uuid4().hex[:10]
+    JOBS[job_id] = {
+        "job_id": job_id,
+        "source_mode": "website_m3u8",
+        "title": f"{req.title} ({req.year})" if req.year else req.title,
+        "status": "analyzing",
+        "progress": 10,
+        "message": f"Resolving movie website stream for {req.title}...",
+        "highlights": [],
+        "created_at": time.time(),
+    }
+    save_state()
+
+    loop = asyncio.get_running_loop()
+    loop.run_in_executor(None, inspect_website_movie_sync, job_id, req)
     return {"job_id": job_id}
 
 
