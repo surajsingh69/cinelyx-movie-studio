@@ -955,12 +955,12 @@ def resolve_website_movie_stream_sync(
     episode: int = 1,
     lang: str = "",
 ) -> Tuple[str, dict]:
-    """Fetch embed servers from cinelyx-api worker and capture the real .m3u8/.mp4 stream via headless browser."""
+    """Fetch embed servers from cinelyx-api worker + multi-lang players and capture real .m3u8/.mp4 stream."""
     import base64
     try:
         from playwright.sync_api import sync_playwright
     except ImportError:
-        raise RuntimeError("Website stream extractor requires Playwright (run locally on 127.0.0.1:8000, or choose YouTube source on Render).")
+        raise RuntimeError("Website stream extractor requires Playwright.")
 
     qs = urllib.parse.urlencode({
         "action": "stream_sources",
@@ -971,38 +971,71 @@ def resolve_website_movie_stream_sync(
         "lang": lang,
     })
     api_url = f"https://cinelyx-api.surajjsingh0111.workers.dev/?{qs}"
-    req = urllib.request.Request(api_url, headers={"User-Agent": "Mozilla/5.0"})
-    with urllib.request.urlopen(req, timeout=12) as resp:
-        payload = json.loads(resp.read().decode("utf-8"))
+    servers = []
+    try:
+        req = urllib.request.Request(api_url, headers={"User-Agent": "Mozilla/5.0"})
+        with urllib.request.urlopen(req, timeout=12) as resp:
+            payload = json.loads(resp.read().decode("utf-8"))
+        servers = payload.get("servers") or []
+    except Exception:
+        servers = []
 
-    servers = payload.get("servers") or []
-    if not servers:
-        raise RuntimeError("No streaming servers found on website for this title.")
+    decoded_urls: List[Tuple[str, str]] = []
+    for srv in servers:
+        raw_data = srv.get("data") or ""
+        if not raw_data:
+            continue
+        try:
+            u = base64.b64decode(raw_data).decode("utf-8", "ignore")
+            if u.startswith("http"):
+                decoded_urls.append(((srv.get("label") or "").lower(), u))
+        except Exception:
+            continue
 
-    # Prioritize multi-lang servers when a specific language is chosen, otherwise fastest HLS server
-    def _rank(srv: dict) -> int:
-        lbl = (srv.get("label") or "").lower()
-        if lang:
-            if "multi" in lbl:
-                return 0
-            if "autoembed" in lbl:
-                return 1
-            if "vidfast" in lbl:
-                return 2
-            if "fast hd" in lbl:
-                return 3
-            return 4
-        if "vidfast" in lbl:
-            return 0
-        if "autoembed" in lbl:
-            return 1
-        if "multi" in lbl:
-            return 2
-        if "fast hd" in lbl:
-            return 3
-        return 4
+    is_tv = media_type.lower() == "tv"
+    nxsha_url = (
+        f"https://nxsha.space/embed/tv/{tmdb_id}/{season}/{episode}?autoplay=true"
+        if is_tv
+        else f"https://nxsha.space/embed/movie/{tmdb_id}?autoplay=true"
+    )
+    if lang:
+        nxsha_url += f"&lang={urllib.parse.quote(lang)}"
+    autoembed_player_url = (
+        f"https://player.autoembed.me/embed/tv/{tmdb_id}/{season}/{episode}"
+        if is_tv
+        else f"https://player.autoembed.me/embed/movie/{tmdb_id}"
+    )
 
-    ordered = sorted(servers, key=_rank)
+    vidfast_urls = [u for lbl, u in decoded_urls if "vidfast" in lbl]
+    other_urls = [
+        u for lbl, u in decoded_urls
+        if "vidfast" not in lbl and "2embed" not in lbl and "vidsrc.wtf" not in lbl
+    ]
+
+    candidate_embeds: List[Tuple[str, str]] = []  # (mode, url)
+    if lang:
+        candidate_embeds.append(("nxsha", nxsha_url))
+        candidate_embeds.append(("autoembed_lang", autoembed_player_url))
+        for u in vidfast_urls:
+            candidate_embeds.append(("generic", u))
+        for u in other_urls:
+            candidate_embeds.append(("generic", u))
+    else:
+        for u in vidfast_urls:
+            candidate_embeds.append(("generic", u))
+        candidate_embeds.append(("nxsha", nxsha_url))
+        candidate_embeds.append(("autoembed_lang", autoembed_player_url))
+        for u in other_urls:
+            candidate_embeds.append(("generic", u))
+
+    lang_btn_map = {
+        "hi": "Hindi",
+        "ta": "Tamil",
+        "te": "Telugu",
+        "es": "Spanish",
+        "fr": "French",
+        "ar": "Arab",
+    }
     ua = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 
     with sync_playwright() as p:
@@ -1010,12 +1043,21 @@ def resolve_website_movie_stream_sync(
         if os.name == "nt":
             for ch in ("msedge", "chrome", None):
                 try:
-                    browser = p.chromium.launch(headless=True, channel=ch) if ch else p.chromium.launch(headless=True)
+                    browser = (
+                        p.chromium.launch(headless=True, channel=ch, args=["--disable-blink-features=AutomationControlled"])
+                        if ch
+                        else p.chromium.launch(headless=True, args=["--disable-blink-features=AutomationControlled"])
+                    )
                     break
                 except Exception:
                     continue
         else:
-            launch_args = ["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu", "--no-zygote"]
+            launch_args = [
+                "--no-sandbox",
+                "--disable-dev-shm-usage",
+                "--disable-gpu",
+                "--disable-blink-features=AutomationControlled",
+            ]
             for exe in ("/usr/bin/chromium", "/usr/bin/chromium-browser", "/usr/bin/google-chrome"):
                 if Path(exe).exists():
                     try:
@@ -1030,46 +1072,66 @@ def resolve_website_movie_stream_sync(
                     browser = None
 
         if not browser:
-            raise RuntimeError("No headless browser available for website stream extraction. Run locally on 127.0.0.1:8000 or use YouTube source.")
+            raise RuntimeError("No headless browser available for website stream extraction.")
 
         try:
-            for srv in ordered[:6]:
-                raw_data = srv.get("data") or ""
-                if not raw_data:
-                    continue
-                try:
-                    embed_url = base64.b64decode(raw_data).decode("utf-8", "ignore")
-                except Exception:
-                    continue
-                if not embed_url.startswith("http"):
-                    continue
-
+            for mode, embed_url in candidate_embeds:
                 found: List[Tuple[str, dict]] = []
                 ctx = browser.new_context(user_agent=ua)
+                ctx.add_init_script("Object.defineProperty(navigator, 'webdriver', {get: () => undefined});")
                 page = ctx.new_page()
 
-                def _on_req(r):
-                    u = r.url
+                parsed_emb = urllib.parse.urlparse(embed_url)
+                emb_origin = f"{parsed_emb.scheme}://{parsed_emb.netloc}"
+
+                def _record(u: str, req_headers: dict):
                     low = u.lower()
+                    if any(bad in low for bad in ("google", "analytics", "doubleclick", "monetag", "opensubtitles", "luugy", ".vtt", ".srt")):
+                        return
+                    ref = req_headers.get("referer") or f"{emb_origin}/"
+                    orig = req_headers.get("origin") or emb_origin
+                    found.append((u, {"User-Agent": ua, "Referer": ref, "Origin": orig}))
+
+                def _on_req(r):
+                    low = r.url.lower()
                     if any(ext in low for ext in (".m3u8", ".mp4", "master.txt")):
-                        if not any(bad in low for bad in ("google", "analytics", "doubleclick", "monetag")):
-                            parsed_emb = urllib.parse.urlparse(embed_url)
-                            emb_origin = f"{parsed_emb.scheme}://{parsed_emb.netloc}"
-                            ref = r.headers.get("referer") or f"{emb_origin}/"
-                            orig = r.headers.get("origin") or emb_origin
-                            found.append((u, {"User-Agent": ua, "Referer": ref, "Origin": orig}))
+                        _record(r.url, r.headers)
+
+                def _on_resp(r):
+                    ct = (r.headers.get("content-type") or "").lower()
+                    if "mpegurl" in ct or "video/" in ct or "application/vnd.apple" in ct:
+                        _record(r.url, r.request.headers)
 
                 page.on("request", _on_req)
+                page.on("response", _on_resp)
                 try:
-                    page.goto(embed_url, referer="https://cinelyx.blogspot.com/", wait_until="domcontentloaded", timeout=15000)
-                    for _ in range(16):
+                    ref_hdr = "https://player.autoembed.me/" if mode == "nxsha" else "https://cinelyx.blogspot.com/"
+                    page.goto(embed_url, referer=ref_hdr, wait_until="domcontentloaded", timeout=18000)
+
+                    if mode == "autoembed_lang" and lang in lang_btn_map:
+                        btn_name = lang_btn_map[lang]
+                        page.wait_for_timeout(2000)
+                        try:
+                            loc = page.locator(f"button.sp-srv:has-text('{btn_name}')").first
+                            if loc.count() > 0:
+                                loc.evaluate("el => el.click()")
+                                page.wait_for_timeout(1500)
+                                frame_src = page.eval_on_selector("#sp-frame", "el => el.src")
+                                if frame_src and frame_src.startswith("http"):
+                                    parsed_emb = urllib.parse.urlparse(frame_src)
+                                    emb_origin = f"{parsed_emb.scheme}://{parsed_emb.netloc}"
+                                    page.goto(frame_src, referer="https://player.autoembed.me/", wait_until="domcontentloaded", timeout=18000)
+                        except Exception:
+                            pass
+
+                    for _ in range(20):
                         if found:
                             break
                         page.wait_for_timeout(500)
                     if not found:
                         try:
                             page.mouse.click(640, 360)
-                            for _ in range(6):
+                            for _ in range(8):
                                 if found:
                                     break
                                 page.wait_for_timeout(500)
@@ -1081,9 +1143,10 @@ def resolve_website_movie_stream_sync(
                     ctx.close()
 
                 if found:
-                    # Prefer master.m3u8 / .m3u8 over random mp4 ads
+                    # Prefer direct .mp4 or master.m3u8 over ad snippets
                     m3u8 = next((item for item in found if ".m3u8" in item[0].lower()), None)
-                    return m3u8 or found[0]
+                    mp4 = next((item for item in found if ".mp4" in item[0].lower() or "hakunaymatata" in item[0].lower()), None)
+                    return m3u8 or mp4 or found[0]
         finally:
             browser.close()
 
@@ -1168,9 +1231,10 @@ def download_m3u8_slice_sync(stream_url: str, headers: dict, start: float, durat
         "-map", "0:v:0",
         "-map", f"0:a:{max(0, audio_index)}?",
         "-c", "copy",
-        "-bsf:a", "aac_adtstoasc",
-        str(out_path),
     ]
+    if ".m3u8" in stream_url.lower():
+        cmd.extend(["-bsf:a", "aac_adtstoasc"])
+    cmd.append(str(out_path))
     subprocess.run(cmd, check=True, timeout=180)
     if not out_path.exists() or out_path.stat().st_size < 10000:
         raise RuntimeError("Website stream slice download returned empty file.")
@@ -1239,7 +1303,7 @@ def inspect_website_movie_sync(job_id: str, req: IngestWebsiteMovieRequest):
         job["preview_url"] = stream_url
         job["preview_headers"] = headers
         job["audio_track_index"] = audio_idx
-        job["has_direct_preview"] = False
+        job["has_direct_preview"] = (".mp4" in stream_url.lower() and ".m3u8" not in stream_url.lower())
         job["website_meta"] = {
             "tmdb_id": req.tmdb_id,
             "media_type": req.media_type,
