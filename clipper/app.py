@@ -1056,6 +1056,9 @@ def resolve_website_movie_stream_sync(
                 "--no-sandbox",
                 "--disable-dev-shm-usage",
                 "--disable-gpu",
+                "--disable-extensions",
+                "--mute-audio",
+                "--renderer-process-limit=1",
                 "--disable-blink-features=AutomationControlled",
             ]
             for exe in ("/usr/bin/chromium", "/usr/bin/chromium-browser", "/usr/bin/google-chrome"):
@@ -1074,11 +1077,24 @@ def resolve_website_movie_stream_sync(
         if not browser:
             raise RuntimeError("No headless browser available for website stream extraction.")
 
+        attempts: List[str] = []
         try:
             for mode, embed_url in candidate_embeds:
                 found: List[Tuple[str, dict]] = []
                 ctx = browser.new_context(user_agent=ua)
                 ctx.add_init_script("Object.defineProperty(navigator, 'webdriver', {get: () => undefined});")
+
+                def _route_filter(route):
+                    req_obj = route.request
+                    rtype = req_obj.resource_type
+                    rurl = req_obj.url.lower()
+                    if rtype in ("image", "stylesheet", "font"):
+                        return route.abort()
+                    if any(b in rurl for b in ("doubleclick", "googlesyndication", "monetag", "luugy", "unfortunatelyejectinflected", "whos.amung.us")):
+                        return route.abort()
+                    return route.continue_()
+
+                ctx.route("**/*", _route_filter)
                 page = ctx.new_page()
 
                 parsed_emb = urllib.parse.urlparse(embed_url)
@@ -1104,6 +1120,8 @@ def resolve_website_movie_stream_sync(
 
                 page.on("request", _on_req)
                 page.on("response", _on_resp)
+                err_msg = ""
+                ptitle = ""
                 try:
                     ref_hdr = "https://player.autoembed.me/" if mode == "nxsha" else "https://cinelyx.blogspot.com/"
                     page.goto(embed_url, referer=ref_hdr, wait_until="domcontentloaded", timeout=18000)
@@ -1137,20 +1155,33 @@ def resolve_website_movie_stream_sync(
                                 page.wait_for_timeout(500)
                         except Exception:
                             pass
-                except Exception:
-                    pass
+                    if not found:
+                        try:
+                            ptitle = (page.title() or "")[:40]
+                        except Exception:
+                            pass
+                except Exception as ex:
+                    err_msg = str(ex).splitlines()[0][:60]
                 finally:
-                    ctx.close()
+                    try:
+                        ctx.close()
+                    except Exception:
+                        pass
 
                 if found:
                     # Prefer direct .mp4 or master.m3u8 over ad snippets
                     m3u8 = next((item for item in found if ".m3u8" in item[0].lower()), None)
                     mp4 = next((item for item in found if ".mp4" in item[0].lower() or "hakunaymatata" in item[0].lower()), None)
                     return m3u8 or mp4 or found[0]
+                attempts.append(f"{parsed_emb.netloc}({ptitle or err_msg or 'no-stream'})")
         finally:
-            browser.close()
+            try:
+                browser.close()
+            except Exception:
+                pass
 
-    raise RuntimeError("Website servers did not expose a playable stream. Try another movie or YouTube scene.")
+    diag = "; ".join(attempts[:4])
+    raise RuntimeError(f"Website servers did not expose a playable stream [{diag}]. Run locally (start_all.bat) or try YouTube scene.")
 
 
 def probe_remote_stream(stream_url: str, headers: Optional[dict] = None) -> dict:
