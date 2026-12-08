@@ -1015,10 +1015,19 @@ def resolve_website_movie_stream_sync(
                 except Exception:
                     continue
         else:
-            try:
-                browser = p.chromium.launch(headless=True, args=["--no-sandbox", "--disable-dev-shm-usage"])
-            except Exception:
-                browser = None
+            launch_args = ["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu", "--no-zygote"]
+            for exe in ("/usr/bin/chromium", "/usr/bin/chromium-browser", "/usr/bin/google-chrome"):
+                if Path(exe).exists():
+                    try:
+                        browser = p.chromium.launch(headless=True, executable_path=exe, args=launch_args)
+                        break
+                    except Exception:
+                        continue
+            if not browser:
+                try:
+                    browser = p.chromium.launch(headless=True, args=launch_args)
+                except Exception:
+                    browser = None
 
         if not browser:
             raise RuntimeError("No headless browser available for website stream extraction. Run locally on 127.0.0.1:8000 or use YouTube source.")
