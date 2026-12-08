@@ -957,7 +957,10 @@ def resolve_website_movie_stream_sync(
 ) -> Tuple[str, dict]:
     """Fetch embed servers from cinelyx-api worker and capture the real .m3u8/.mp4 stream via headless browser."""
     import base64
-    from playwright.sync_api import sync_playwright
+    try:
+        from playwright.sync_api import sync_playwright
+    except ImportError:
+        raise RuntimeError("Website stream extractor requires Playwright (run locally on 127.0.0.1:8000, or choose YouTube source on Render).")
 
     qs = urllib.parse.urlencode({
         "action": "stream_sources",
@@ -976,9 +979,19 @@ def resolve_website_movie_stream_sync(
     if not servers:
         raise RuntimeError("No streaming servers found on website for this title.")
 
-    # Prioritize servers most likely to expose clean HLS/MP4 quickly
+    # Prioritize multi-lang servers when a specific language is chosen, otherwise fastest HLS server
     def _rank(srv: dict) -> int:
         lbl = (srv.get("label") or "").lower()
+        if lang:
+            if "multi" in lbl:
+                return 0
+            if "autoembed" in lbl:
+                return 1
+            if "vidfast" in lbl:
+                return 2
+            if "fast hd" in lbl:
+                return 3
+            return 4
         if "vidfast" in lbl:
             return 0
         if "autoembed" in lbl:
@@ -1002,13 +1015,16 @@ def resolve_website_movie_stream_sync(
                 except Exception:
                     continue
         else:
-            browser = p.chromium.launch(headless=True, args=["--no-sandbox", "--disable-dev-shm-usage"])
+            try:
+                browser = p.chromium.launch(headless=True, args=["--no-sandbox", "--disable-dev-shm-usage"])
+            except Exception:
+                browser = None
 
         if not browser:
-            raise RuntimeError("No headless browser available for website stream extraction.")
+            raise RuntimeError("No headless browser available for website stream extraction. Run locally on 127.0.0.1:8000 or use YouTube source.")
 
         try:
-            for srv in ordered[:4]:
+            for srv in ordered[:6]:
                 raw_data = srv.get("data") or ""
                 if not raw_data:
                     continue
@@ -1067,11 +1083,21 @@ def resolve_website_movie_stream_sync(
 
 def probe_remote_stream(stream_url: str, headers: Optional[dict] = None) -> dict:
     # Fast-path: parse HLS .m3u8 directly in Python (~1s) to avoid ffprobe hanging on multi-variant playlists
+    audio_tracks: List[dict] = []
     if ".m3u8" in stream_url.lower():
         try:
             req = urllib.request.Request(stream_url, headers=headers or {"User-Agent": "Mozilla/5.0"})
             with urllib.request.urlopen(req, timeout=8) as resp:
                 txt = resp.read().decode("utf-8", errors="ignore")
+            for ln in txt.splitlines():
+                if ln.startswith("#EXT-X-MEDIA:") and "TYPE=AUDIO" in ln:
+                    m_lang = re.search(r'LANGUAGE="([^"]*)"', ln)
+                    m_name = re.search(r'NAME="([^"]*)"', ln)
+                    audio_tracks.append({
+                        "index": len(audio_tracks),
+                        "lang": (m_lang.group(1) if m_lang else "").lower(),
+                        "name": (m_name.group(1) if m_name else f"Track {len(audio_tracks) + 1}").lower(),
+                    })
             if "#EXT-X-STREAM-INF" in txt:
                 # Pick highest-bandwidth/1080p variant playlist to measure duration
                 best_w, best_h, best_url = 1920, 1080, ""
@@ -1089,11 +1115,11 @@ def probe_remote_stream(stream_url: str, headers: Optional[dict] = None) -> dict
                         vtxt = r2.read().decode("utf-8", errors="ignore")
                     durs = [float(x) for x in re.findall(r"#EXTINF:([\d.]+)", vtxt)]
                     if durs:
-                        return {"duration": round(sum(durs), 2), "width": best_w, "height": best_h, "has_audio": True}
+                        return {"duration": round(sum(durs), 2), "width": best_w, "height": best_h, "has_audio": True, "audio_tracks": audio_tracks}
             else:
                 durs = [float(x) for x in re.findall(r"#EXTINF:([\d.]+)", txt)]
                 if durs:
-                    return {"duration": round(sum(durs), 2), "width": 1920, "height": 1080, "has_audio": True}
+                    return {"duration": round(sum(durs), 2), "width": 1920, "height": 1080, "has_audio": True, "audio_tracks": audio_tracks}
         except Exception:
             pass
 
@@ -1123,13 +1149,15 @@ def probe_remote_stream(stream_url: str, headers: Optional[dict] = None) -> dict
         return {"duration": 5400.0, "width": 1920, "height": 1080, "has_audio": True}
 
 
-def download_m3u8_slice_sync(stream_url: str, headers: dict, start: float, duration: float, out_path: Path) -> Path:
+def download_m3u8_slice_sync(stream_url: str, headers: dict, start: float, duration: float, out_path: Path, audio_index: int = 0) -> Path:
     cmd = [
         "ffmpeg", "-y", "-v", "error",
         *_ffmpeg_header_args(headers),
         "-ss", f"{max(0.0, start):.3f}",
         "-t", f"{max(1.0, duration):.3f}",
         "-i", stream_url,
+        "-map", "0:v:0",
+        "-map", f"0:a:{max(0, audio_index)}?",
         "-c", "copy",
         "-bsf:a", "aac_adtstoasc",
         str(out_path),
@@ -1138,6 +1166,28 @@ def download_m3u8_slice_sync(stream_url: str, headers: dict, start: float, durat
     if not out_path.exists() or out_path.stat().st_size < 10000:
         raise RuntimeError("Website stream slice download returned empty file.")
     return out_path
+
+
+def _match_hls_audio_index(audio_tracks: List[dict], lang: str) -> int:
+    if not audio_tracks or not lang:
+        return 0
+    low = lang.lower().strip()
+    aliases = {
+        "hi": ("hi", "hin", "hindi"),
+        "en": ("en", "eng", "english"),
+        "ta": ("ta", "tam", "tamil"),
+        "te": ("te", "tel", "telugu"),
+        "es": ("es", "spa", "spanish"),
+        "fr": ("fr", "fre", "fra", "french"),
+        "ja": ("ja", "jpn", "japanese"),
+        "ko": ("ko", "kor", "korean"),
+        "ar": ("ar", "ara", "arabic"),
+    }
+    keys = aliases.get(low, (low,))
+    for tr in audio_tracks:
+        if any(k in tr.get("lang", "") or k in tr.get("name", "") for k in keys):
+            return int(tr.get("index", 0))
+    return 0
 
 
 def inspect_website_movie_sync(job_id: str, req: IngestWebsiteMovieRequest):
@@ -1159,6 +1209,7 @@ def inspect_website_movie_sync(job_id: str, req: IngestWebsiteMovieRequest):
         job["message"] = "Reading full movie stream metadata..."
         meta = probe_remote_stream(stream_url, headers)
         duration = meta["duration"]
+        audio_idx = _match_hls_audio_index(meta.get("audio_tracks", []), req.lang)
 
         job["progress"] = 70
         job["message"] = "Scanning movie audio peaks for viral climax moments..."
@@ -1178,6 +1229,7 @@ def inspect_website_movie_sync(job_id: str, req: IngestWebsiteMovieRequest):
         job["source_url"] = stream_url
         job["preview_url"] = stream_url
         job["preview_headers"] = headers
+        job["audio_track_index"] = audio_idx
         job["has_direct_preview"] = False
         job["website_meta"] = {
             "tmdb_id": req.tmdb_id,
@@ -1352,8 +1404,9 @@ def render_clip_sync(clip_id: str, job_id: str, req: ExportRequest):
             clip["message"] = f"Fetching {int(round(duration))}s clip from movie website stream..."
             temp_raw = CLIPS_DIR / f"{clip_id}_raw.mp4"
             headers = job.get("preview_headers") or {}
+            audio_idx = int(job.get("audio_track_index") or 0)
             try:
-                download_m3u8_slice_sync(job["source_url"], headers, start, duration, temp_raw)
+                download_m3u8_slice_sync(job["source_url"], headers, start, duration, temp_raw, audio_index=audio_idx)
             except Exception:
                 wm = job.get("website_meta") or {}
                 if wm.get("tmdb_id"):
@@ -1369,7 +1422,7 @@ def render_clip_sync(clip_id: str, job_id: str, req: ExportRequest):
                     job["preview_url"] = new_url
                     job["preview_headers"] = new_headers
                     save_state()
-                    download_m3u8_slice_sync(new_url, new_headers, start, duration, temp_raw)
+                    download_m3u8_slice_sync(new_url, new_headers, start, duration, temp_raw, audio_index=audio_idx)
                 else:
                     raise
             src_path = temp_raw
@@ -1574,15 +1627,34 @@ async def save_youtube_cookies(request: Request):
 
 
 @app.get("/api/movie-clips/search")
-async def movie_clips_search(q: str = Query(..., min_length=1)):
-    """Search YouTube for movie scene clips by movie name using yt-dlp."""
+async def movie_clips_search(q: str = Query(..., min_length=1), lang: str = Query("")):
+    """Search YouTube for movie scene clips by movie name and optional language using yt-dlp."""
     import yt_dlp
 
+    lang_names = {
+        "hi": "Hindi",
+        "en": "English",
+        "ta": "Tamil",
+        "te": "Telugu",
+        "es": "Spanish",
+        "fr": "French",
+        "ja": "Japanese",
+        "ko": "Korean",
+        "ar": "Arabic",
+    }
+    lang_label = lang_names.get(lang.lower().strip(), lang.strip())
+
     def _search():
-        queries = [
-            f"{q} best scene movie clip",
-            f"{q} movie scene HD",
-        ]
+        if lang_label:
+            queries = [
+                f"{q} {lang_label} movie scene clip",
+                f"{q} {lang_label} dubbed scene",
+            ]
+        else:
+            queries = [
+                f"{q} best scene movie clip",
+                f"{q} movie scene HD",
+            ]
         seen_ids = set()
         results = []
 
