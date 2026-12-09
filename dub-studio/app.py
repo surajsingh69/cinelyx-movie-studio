@@ -217,6 +217,20 @@ def tts_gemini_segment(text: str, target_lang: str, gender: str, keys: List[str]
     return False
 
 
+def tts_google_fallback(text: str, target_lang: str, out_mp3: Path):
+    """Unlimited free Google Translate TTS fallback if speech.platform.bing.com is unreachable."""
+    chunks = [text[i : i + 180] for i in range(0, len(text), 180)] or [text]
+    with open(out_mp3, "wb") as f:
+        for ch in chunks:
+            qs = urllib.parse.urlencode({"ie": "UTF-8", "client": "tw-ob", "tl": target_lang, "q": ch})
+            req = urllib.request.Request(
+                f"https://translate.google.com/translate_tts?{qs}",
+                headers={"User-Agent": "Mozilla/5.0"},
+            )
+            with urllib.request.urlopen(req, timeout=15) as resp:
+                f.write(resp.read())
+
+
 def tts_edge_segment(text: str, target_lang: str, gender: str, out_wav: Path):
     import edge_tts
 
@@ -227,11 +241,27 @@ def tts_edge_segment(text: str, target_lang: str, gender: str, out_wav: Path):
     async def _run():
         await edge_tts.Communicate(text, voice, rate="+5%").save(str(tmp_mp3))
 
-    loop = asyncio.new_event_loop()
-    try:
-        loop.run_until_complete(_run())
-    finally:
-        loop.close()
+    last_err = None
+    ok = False
+    for attempt in range(3):
+        loop = asyncio.new_event_loop()
+        try:
+            loop.run_until_complete(_run())
+            if tmp_mp3.exists() and tmp_mp3.stat().st_size > 100:
+                ok = True
+                break
+        except Exception as exc:
+            last_err = exc
+            time.sleep(1.2 * (attempt + 1))
+        finally:
+            loop.close()
+
+    if not ok:
+        try:
+            tts_google_fallback(text, target_lang, tmp_mp3)
+            ok = tmp_mp3.exists() and tmp_mp3.stat().st_size > 100
+        except Exception:
+            raise RuntimeError(last_err or "All TTS engines failed to connect.")
 
     subprocess.run(
         [
