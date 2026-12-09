@@ -36,6 +36,7 @@ clipper/bin/*
 *.mov
 *.wav
 *.mp3
+!clipper/assets/sfx/*.mp3
 
 # OAuth tokens and private credentials
 *token*.json
