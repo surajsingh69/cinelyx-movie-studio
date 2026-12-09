@@ -45,6 +45,11 @@ tiktok_creds*.json
 client_secret*.json
 clipper/youtube_cookies.txt
 clipper/gemini_key.txt
+dub-studio/uploads/
+dub-studio/outputs/
+dub-studio/cache/
+dub-studio/temp/
+dub-studio/gemini_keys.txt
 
 # OS & Editor files
 .DS_Store
