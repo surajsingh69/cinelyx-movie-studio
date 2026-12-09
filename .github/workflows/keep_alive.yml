@@ -13,7 +13,7 @@ jobs:
         env:
           APP_URL: ${{ vars.RENDER_APP_URL }}
         run: |
-          TARGET="${APP_URL:-https://cinelyx-studio.onrender.com}"
+          TARGET="${APP_URL:-https://cinelyx-movie-studio.onrender.com}"
           TARGET="${TARGET%/}/health"
           echo "Pinging $TARGET ..."
           CODE=$(curl -sS -m 20 -o /dev/null -w "%{http_code}" "$TARGET" || echo "000")
