@@ -82,9 +82,9 @@
         <div class="flex gap-2">
           <button type="button" id="genderMaleBtn" onclick="setGender('male')" class="btn-choice active flex-1 py-2 rounded-xl text-sm">Male</button>
           <button type="button" id="genderFemaleBtn" onclick="setGender('female')" class="btn-choice flex-1 py-2 rounded-xl text-sm">Female</button>
-          <select id="voiceEngine" class="rounded-xl border border-gray-300 px-2.5 py-2 text-xs font-semibold bg-white">
-            <option value="gemini" selected>Gemini AI (Best)</option>
-            <option value="edge">Edge Neural (Free)</option>
+          <select id="voiceEngine" onchange="refreshKeys()" class="rounded-xl border border-gray-300 px-2.5 py-2 text-xs font-semibold bg-white">
+            <option value="edge" selected>Unlimited Free (Edge Neural • ∞)</option>
+            <option value="gemini">Gemini AI (Best • Auto-Fallback ∞)</option>
           </select>
         </div>
       </div>
@@ -202,9 +202,15 @@
       try {
         const res = await fetch('/api/keys/status');
         const st = await res.json();
-        document.getElementById('keysBannerText').innerText = st.count > 0
-          ? `About ${st.approx_calls} voice calls on your Gemini keys (${st.count}). One free key gives about 15 a day, add more keys for long videos.`
-          : '0 Gemini keys added (using free Edge Neural voice). Add free Gemini keys for studio voices.';
+        const engine = document.getElementById('voiceEngine').value;
+        if (engine === 'edge') {
+          document.getElementById('keysBannerText').innerText =
+            '∞ Unlimited generation active (Edge Neural) — dub unlimited videos with zero daily limits or API keys!';
+        } else {
+          document.getElementById('keysBannerText').innerText = st.count > 0
+            ? `About ${st.approx_calls} Gemini voice calls/day (${st.count} key${st.count > 1 ? 's' : ''}) — automatically falls back to ∞ Unlimited Edge Neural when quota runs out.`
+            : 'No Gemini keys added yet — will use ∞ Unlimited Edge Neural automatically (or add free Gemini keys for Gemini voices).';
+        }
       } catch (e) {}
     }
 
