@@ -20,6 +20,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
+import audio_studio
 import social_upload
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -146,6 +147,11 @@ class ExportRequest(BaseModel):
     yt_privacy: str = "private"
     tiktok_mode: str = "draft"  # draft | direct
     tiktok_privacy: str = "SELF_ONLY"
+    enable_commentary: bool = False
+    commentary_text: str = ""
+    commentary_voice: str = "en-US-ChristopherNeural"
+    add_sfx: bool = True
+    pro_audio_norm: bool = True
 
 
 class AutoClipRequest(BaseModel):
@@ -153,6 +159,10 @@ class AutoClipRequest(BaseModel):
     aspect_mode: str = "9:16_blur"
     cta_text: str = "Watch full movie -> cinelyx.blogspot.com"
     burn_captions: bool = False
+    enable_commentary: bool = False
+    commentary_voice: str = "en-US-ChristopherNeural"
+    add_sfx: bool = True
+    pro_audio_norm: bool = True
 
 
 class SocialConfigRequest(BaseModel):
@@ -1489,6 +1499,7 @@ def render_clip_sync(clip_id: str, job_id: str, req: ExportRequest):
     out_filename = f"{clip_id}.mp4"
     out_path = CLIPS_DIR / out_filename
     temp_wav = CLIPS_DIR / f"{clip_id}_audio.wav"
+    temp_mix_wav = CLIPS_DIR / f"{clip_id}_mix.wav"
     temp_ass = CLIPS_DIR / f"{clip_id}_overlay.ass"
     temp_raw: Optional[Path] = None
 
@@ -1548,18 +1559,50 @@ def render_clip_sync(clip_id: str, job_id: str, req: ExportRequest):
             temp_raw, clip_start = download_range_slice_sync(job["source_url"], start, end, raw_prefix)
             src_path = temp_raw
 
+        use_pro_audio = bool(req.enable_commentary or req.pro_audio_norm or req.add_sfx)
+        mixed_audio_path: Optional[Path] = None
+        if use_pro_audio and (job.get("has_audio", True) or req.enable_commentary):
+            clip["progress"] = 25
+            clip["message"] = (
+                "Generating AI commentary & mixing -14 LUFS audio..."
+                if req.enable_commentary
+                else "Mastering audio (-14 LUFS + intro SFX)..."
+            )
+            mixed_audio_path = audio_studio.build_pro_audio_mix(
+                src_path=src_path,
+                clip_start=clip_start,
+                duration=duration,
+                out_wav=temp_mix_wav,
+                has_movie_audio=bool(job.get("has_audio", True)),
+                enable_commentary=req.enable_commentary,
+                commentary_text=req.commentary_text,
+                commentary_voice=req.commentary_voice,
+                title=job.get("title", ""),
+                add_sfx=req.add_sfx,
+                pro_audio_norm=req.pro_audio_norm,
+                temp_dir=CLIPS_DIR,
+            )
+
         caption_events: List[dict] = []
-        if req.burn_captions and job.get("has_audio", True):
-            clip["progress"] = 30
+        if req.burn_captions and (mixed_audio_path or job.get("has_audio", True)):
+            clip["progress"] = 38
             clip["message"] = "Transcribing audio for viral captions..."
-            wav_cmd = [
-                "ffmpeg", "-y", "-v", "error",
-                "-ss", f"{clip_start:.3f}",
-                "-t", f"{duration:.3f}",
-                "-i", str(src_path),
-                "-vn", "-ac", "1", "-ar", "16000",
-                str(temp_wav),
-            ]
+            if mixed_audio_path and mixed_audio_path.exists():
+                wav_cmd = [
+                    "ffmpeg", "-y", "-v", "error",
+                    "-i", str(mixed_audio_path),
+                    "-ac", "1", "-ar", "16000",
+                    str(temp_wav),
+                ]
+            else:
+                wav_cmd = [
+                    "ffmpeg", "-y", "-v", "error",
+                    "-ss", f"{clip_start:.3f}",
+                    "-t", f"{duration:.3f}",
+                    "-i", str(src_path),
+                    "-vn", "-ac", "1", "-ar", "16000",
+                    str(temp_wav),
+                ]
             subprocess.run(wav_cmd, check=True)
             if temp_wav.exists() and temp_wav.stat().st_size > 1000:
                 caption_events = transcribe_segment_chunks(temp_wav)
@@ -1606,13 +1649,14 @@ def render_clip_sync(clip_id: str, job_id: str, req: ExportRequest):
             "-ss", f"{clip_start:.3f}",
             "-t", f"{duration:.3f}",
             "-i", str(src_path),
-            "-filter_complex", vf,
-            "-map", "[vout]",
         ]
-        if job.get("has_audio", True):
-            cmd.extend(["-map", "0:a?", "-c:a", "aac", "-b:a", "160k"])
+        if mixed_audio_path and mixed_audio_path.exists():
+            cmd.extend(["-i", str(mixed_audio_path)])
+            cmd.extend(["-filter_complex", vf, "-map", "[vout]", "-map", "1:a", "-c:a", "aac", "-b:a", "192k"])
+        elif job.get("has_audio", True):
+            cmd.extend(["-filter_complex", vf, "-map", "[vout]", "-map", "0:a?", "-c:a", "aac", "-b:a", "160k"])
         else:
-            cmd.append("-an")
+            cmd.extend(["-filter_complex", vf, "-map", "[vout]", "-an"])
 
         cmd.extend([
             "-c:v", "libx264",
@@ -1660,7 +1704,7 @@ def render_clip_sync(clip_id: str, job_id: str, req: ExportRequest):
         clip["message"] = f"Render failed: {exc}"
         save_state()
     finally:
-        for tmp in (temp_wav, temp_ass, temp_raw):
+        for tmp in (temp_wav, temp_mix_wav, temp_ass, temp_raw):
             if tmp and tmp.exists():
                 try:
                     tmp.unlink()
@@ -2091,6 +2135,10 @@ async def auto_clip_viral_moments(job_id: str, req: AutoClipRequest):
             hook_text=hook,
             cta_text=req.cta_text,
             burn_captions=req.burn_captions,
+            enable_commentary=req.enable_commentary,
+            commentary_voice=req.commentary_voice,
+            add_sfx=req.add_sfx,
+            pro_audio_norm=req.pro_audio_norm,
         )
         loop.run_in_executor(None, render_clip_sync, clip_id, job_id, exp_req)
 

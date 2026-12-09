@@ -267,6 +267,43 @@
               </div>
             </label>
 
+            <!-- Pro Audio & AI Commentary (SHAHG -14 LUFS + Voiceover) -->
+            <div class="bg-[#0f1014] border border-gray-800 rounded-xl p-3.5 space-y-2.5">
+              <label class="flex items-center gap-3 cursor-pointer">
+                <input id="enableCommentary" type="checkbox" class="accent-[#00ffa3] w-4 h-4"
+                  onchange="document.getElementById('commentaryOptionsBox').classList.toggle('hidden', !this.checked)" />
+                <div>
+                  <span class="text-sm font-medium text-white block">Add AI Voiceover Commentary (Transformative)</span>
+                  <span class="text-xs text-gray-400">Ducks movie audio smoothly &amp; adds narrator commentary</span>
+                </div>
+              </label>
+
+              <div id="commentaryOptionsBox" class="hidden space-y-2 pt-1 border-t border-gray-800/80">
+                <select id="commentaryVoice" class="w-full bg-[#15171e] border border-gray-700 rounded-lg px-3 py-2 text-xs text-white focus:border-neon outline-none">
+                  <option value="en-US-ChristopherNeural">English Male — Christopher (Deep Narrator)</option>
+                  <option value="en-US-JennyNeural">English Female — Jenny (Crisp Storyteller)</option>
+                  <option value="hi-IN-MadhurNeural">Hindi Male — Madhur (हिंदी)</option>
+                  <option value="hi-IN-SwaraNeural">Hindi Female — Swara (हिंदी)</option>
+                  <option value="ta-IN-ValluvarNeural">Tamil Male — Valluvar (தமிழ்)</option>
+                  <option value="te-IN-MohanNeural">Telugu Male — Mohan (తెలుగు)</option>
+                  <option value="es-ES-AlvaroNeural">Spanish Male — Alvaro (Español)</option>
+                </select>
+                <textarea id="commentaryText" rows="2" placeholder="Optional custom commentary script (leave blank to auto-generate hook &amp; breakdown)..."
+                  class="w-full bg-[#15171e] border border-gray-700 rounded-lg px-3 py-2 text-xs text-white focus:border-neon outline-none"></textarea>
+              </div>
+
+              <div class="flex flex-wrap gap-4 pt-1 text-xs text-gray-300">
+                <label class="flex items-center gap-2 cursor-pointer">
+                  <input id="proAudioNorm" type="checkbox" checked class="accent-[#00ffa3]" />
+                  <span>-14 LUFS Pro Mastering</span>
+                </label>
+                <label class="flex items-center gap-2 cursor-pointer">
+                  <input id="addSfx" type="checkbox" checked class="accent-[#00ffa3]" />
+                  <span>Intro Impact SFX</span>
+                </label>
+              </div>
+            </div>
+
             <!-- Auto-Upload to YouTube & TikTok -->
             <div class="bg-[#0f1014] border border-gray-800 rounded-xl p-3.5 space-y-3">
               <div class="flex items-center justify-between">
@@ -988,6 +1025,10 @@
             aspect_mode: document.getElementById('aspectMode').value,
             cta_text: document.getElementById('ctaText').value.trim() || 'Watch full movie -> cinelyx.blogspot.com',
             burn_captions: document.getElementById('burnCaptions').checked,
+            enable_commentary: document.getElementById('enableCommentary').checked,
+            commentary_voice: document.getElementById('commentaryVoice').value,
+            add_sfx: document.getElementById('addSfx').checked,
+            pro_audio_norm: document.getElementById('proAudioNorm').checked,
           })
         });
         const data = await res.json();
@@ -1078,6 +1119,11 @@
         hook_text: document.getElementById('hookText').value,
         cta_text: document.getElementById('ctaText').value,
         burn_captions: document.getElementById('burnCaptions').checked,
+        enable_commentary: document.getElementById('enableCommentary').checked,
+        commentary_text: document.getElementById('commentaryText').value,
+        commentary_voice: document.getElementById('commentaryVoice').value,
+        add_sfx: document.getElementById('addSfx').checked,
+        pro_audio_norm: document.getElementById('proAudioNorm').checked,
         auto_upload_youtube: autoYt,
         auto_upload_tiktok: autoTt,
         upload_title: document.getElementById('uploadTitle').value,
