@@ -1,10 +1,52 @@
 import asyncio
+import base64
+import json
+import os
 import re
 import subprocess
+import urllib.request
 from pathlib import Path
 from typing import Optional
 
-SFX_DIR = Path(__file__).resolve().parent / "assets" / "sfx"
+BASE_DIR = Path(__file__).resolve().parent
+SFX_DIR = BASE_DIR / "assets" / "sfx"
+GEMINI_KEY_FILE = BASE_DIR / "gemini_key.txt"
+
+GEMINI_LANG_NAMES = {
+    "en": "English",
+    "hi": "Hindi",
+    "ur": "Urdu",
+    "ta": "Tamil",
+    "te": "Telugu",
+    "es": "Spanish",
+    "fr": "French",
+}
+
+EDGE_FALLBACK_MAP = {
+    ("Charon", "en"): "en-US-ChristopherNeural",
+    ("Kore", "en"): "en-US-JennyNeural",
+    ("Charon", "hi"): "hi-IN-MadhurNeural",
+    ("Kore", "hi"): "hi-IN-SwaraNeural",
+}
+
+
+def get_gemini_api_key() -> str:
+    env_k = (os.environ.get("GEMINI_API_KEY") or "").strip()
+    if env_k:
+        return env_k
+    if GEMINI_KEY_FILE.exists():
+        return GEMINI_KEY_FILE.read_text(encoding="utf-8").strip()
+    return ""
+
+
+def set_gemini_api_key(key: str):
+    cleaned = (key or "").strip()
+    if not cleaned:
+        if GEMINI_KEY_FILE.exists():
+            GEMINI_KEY_FILE.unlink()
+        return False
+    GEMINI_KEY_FILE.write_text(cleaned, encoding="utf-8")
+    return True
 
 
 def _clean_movie_title(title: str) -> str:
@@ -20,7 +62,7 @@ def generate_commentary_script(
 ) -> str:
     """Create a short, punchy transformative voiceover commentary for the clip."""
     movie = _clean_movie_title(title)
-    is_hindi = voice.lower().startswith("hi-")
+    is_hindi = voice.lower().startswith("hi-") or voice.lower().endswith(":hi")
 
     if is_hindi:
         if "climax" in viral_tag.lower() or "surge" in viral_tag.lower():
@@ -52,8 +94,75 @@ def generate_commentary_script(
     )
 
 
+def synthesize_gemini_tts_sync(text: str, voice_name: str, lang: str, out_wav: Path, api_key: str) -> Path:
+    """Generate expressive commentary via Gemini 2.5 TTS (from SHAHG_Video_Studio) and convert 24kHz PCM -> 48kHz stereo WAV."""
+    lang_label = GEMINI_LANG_NAMES.get(lang, "English")
+    style = "energetic, engaging movie commentator, clear, medium-fast"
+    prompt = (
+        f"Read the text aloud in {lang_label}, as an {style}. "
+        f"Read every word naturally with short dramatic pauses:\n{text.strip()}"
+    )
+    body = {
+        "contents": [{"parts": [{"text": prompt}]}],
+        "generationConfig": {
+            "responseModalities": ["AUDIO"],
+            "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": voice_name}}},
+        },
+    }
+
+    last_err = None
+    pcm_bytes = b""
+    for model in ("gemini-2.5-flash-preview-tts", "gemini-2.5-pro-preview-tts"):
+        try:
+            req = urllib.request.Request(
+                f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+                data=json.dumps(body).encode("utf-8"),
+                headers={"Content-Type": "application/json", "x-goog-api-key": api_key},
+            )
+            with urllib.request.urlopen(req, timeout=60) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            for part in data["candidates"][0]["content"]["parts"]:
+                if part.get("inlineData") and part["inlineData"].get("data"):
+                    pcm_bytes = base64.b64decode(part["inlineData"]["data"])
+                    break
+            if pcm_bytes:
+                break
+        except Exception as exc:
+            last_err = exc
+            continue
+
+    if not pcm_bytes:
+        raise RuntimeError(f"Gemini TTS failed: {last_err}")
+
+    subprocess.run(
+        [
+            "ffmpeg", "-y", "-v", "error",
+            "-f", "s16le", "-ar", "24000", "-ac", "1", "-i", "pipe:0",
+            "-af", "silenceremove=start_periods=1:start_threshold=-45dB",
+            "-ar", "48000", "-ac", "2",
+            str(out_wav),
+        ],
+        input=pcm_bytes,
+        check=True,
+        timeout=30,
+    )
+    return out_wav
+
+
 def synthesize_commentary_sync(text: str, voice: str, out_path: Path) -> Path:
-    """Synthesize neural TTS commentary via edge-tts."""
+    """Synthesize neural TTS commentary via Gemini 2.5 TTS (with automatic edge-tts fallback)."""
+    if voice.startswith("gemini:"):
+        parts = voice.split(":")
+        g_voice = parts[1] if len(parts) > 1 else "Charon"
+        g_lang = parts[2] if len(parts) > 2 else "en"
+        key = get_gemini_api_key()
+        if key:
+            try:
+                return synthesize_gemini_tts_sync(text, g_voice, g_lang, out_path, key)
+            except Exception:
+                pass
+        voice = EDGE_FALLBACK_MAP.get((g_voice, g_lang), "en-US-ChristopherNeural")
+
     import edge_tts
 
     async def _run():
@@ -96,15 +205,15 @@ def build_pro_audio_mix(
     - Normalizes final output with loudnorm=I=-14:TP=-1.5:LRA=11
     """
     work_dir = temp_dir or out_wav.parent
-    vo_mp3 = work_dir / f"{out_wav.stem}_vo.mp3"
+    vo_audio = work_dir / f"{out_wav.stem}_vo.wav"
     impact_sfx = SFX_DIR / "impact.mp3"
     use_sfx = add_sfx and impact_sfx.exists()
     use_vo = False
 
     if enable_commentary:
         script = (commentary_text or "").strip() or generate_commentary_script(title, viral_tag, "", commentary_voice)
-        synthesize_commentary_sync(script, commentary_voice, vo_mp3)
-        use_vo = vo_mp3.exists() and vo_mp3.stat().st_size > 500
+        synthesize_commentary_sync(script, commentary_voice, vo_audio)
+        use_vo = vo_audio.exists() and vo_audio.stat().st_size > 500
 
     try:
         inputs = []
@@ -128,7 +237,7 @@ def build_pro_audio_mix(
         mix_labels = []
 
         if use_vo:
-            inputs.extend(["-i", str(vo_mp3)])
+            inputs.extend(["-i", str(vo_audio)])
             vo_idx = idx
             idx += 1
             # Delay voiceover 0.35s so intro impact breathes, pad to full clip duration
@@ -176,8 +285,8 @@ def build_pro_audio_mix(
         subprocess.run(cmd, check=True, timeout=120)
         return out_wav
     finally:
-        if vo_mp3.exists():
+        if vo_audio.exists():
             try:
-                vo_mp3.unlink()
+                vo_audio.unlink()
             except Exception:
                 pass

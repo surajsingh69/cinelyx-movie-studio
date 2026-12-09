@@ -44,6 +44,7 @@ clipper/bin/*
 tiktok_creds*.json
 client_secret*.json
 clipper/youtube_cookies.txt
+clipper/gemini_key.txt
 
 # OS & Editor files
 .DS_Store

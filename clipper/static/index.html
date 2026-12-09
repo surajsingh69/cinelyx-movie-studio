@@ -279,15 +279,27 @@
               </label>
 
               <div id="commentaryOptionsBox" class="hidden space-y-2 pt-1 border-t border-gray-800/80">
-                <select id="commentaryVoice" class="w-full bg-[#15171e] border border-gray-700 rounded-lg px-3 py-2 text-xs text-white focus:border-neon outline-none">
-                  <option value="en-US-ChristopherNeural">English Male — Christopher (Deep Narrator)</option>
-                  <option value="en-US-JennyNeural">English Female — Jenny (Crisp Storyteller)</option>
-                  <option value="hi-IN-MadhurNeural">Hindi Male — Madhur (हिंदी)</option>
-                  <option value="hi-IN-SwaraNeural">Hindi Female — Swara (हिंदी)</option>
-                  <option value="ta-IN-ValluvarNeural">Tamil Male — Valluvar (தமிழ்)</option>
-                  <option value="te-IN-MohanNeural">Telugu Male — Mohan (తెలుగు)</option>
-                  <option value="es-ES-AlvaroNeural">Spanish Male — Alvaro (Español)</option>
+                <select id="commentaryVoice" onchange="toggleGeminiKeyRow()" class="w-full bg-[#15171e] border border-gray-700 rounded-lg px-3 py-2 text-xs text-white focus:border-neon outline-none">
+                  <option value="gemini:Charon:en">Gemini 2.5 — Charon (English Male • Studio Quality)</option>
+                  <option value="gemini:Kore:en">Gemini 2.5 — Kore (English Female • Studio Quality)</option>
+                  <option value="gemini:Charon:hi">Gemini 2.5 — Charon (Hindi Male • Studio Quality)</option>
+                  <option value="gemini:Kore:hi">Gemini 2.5 — Kore (Hindi Female • Studio Quality)</option>
+                  <option value="en-US-ChristopherNeural">Edge Neural — Christopher (English Male • No Key)</option>
+                  <option value="en-US-JennyNeural">Edge Neural — Jenny (English Female • No Key)</option>
+                  <option value="hi-IN-MadhurNeural">Edge Neural — Madhur (Hindi Male • No Key)</option>
+                  <option value="hi-IN-SwaraNeural">Edge Neural — Swara (Hindi Female • No Key)</option>
+                  <option value="ta-IN-ValluvarNeural">Edge Neural — Valluvar (Tamil Male)</option>
+                  <option value="te-IN-MohanNeural">Edge Neural — Mohan (Telugu Male)</option>
+                  <option value="es-ES-AlvaroNeural">Edge Neural — Alvaro (Spanish Male)</option>
                 </select>
+                <div id="geminiKeyRow" class="flex items-center gap-1.5">
+                  <input id="geminiApiKeyInput" type="password" placeholder="Free Gemini API Key (aistudio.google.com/apikey)"
+                    class="flex-1 bg-[#15171e] border border-gray-700 rounded-lg px-2.5 py-1.5 text-[11px] text-white focus:border-neon outline-none" />
+                  <button type="button" onclick="saveGeminiKey()" class="bg-neon/15 hover:bg-neon/30 border border-neon/40 text-neon text-[11px] font-bold px-2.5 py-1.5 rounded-lg whitespace-nowrap transition">
+                    Save Key
+                  </button>
+                  <span id="geminiKeyBadge" class="text-[10px] text-gray-400 whitespace-nowrap"></span>
+                </div>
                 <textarea id="commentaryText" rows="2" placeholder="Optional custom commentary script (leave blank to auto-generate hook &amp; breakdown)..."
                   class="w-full bg-[#15171e] border border-gray-700 rounded-lg px-3 py-2 text-xs text-white focus:border-neon outline-none"></textarea>
               </div>
@@ -1715,7 +1727,37 @@
       closeCookiesModal();
     }
 
-    document.addEventListener('DOMContentLoaded', () => { refreshCookiesStatus(); });
+    async function refreshGeminiKeyStatus() {
+      try {
+        const res = await fetch('/api/gemini/key/status');
+        if (!res.ok) return;
+        const st = await res.json();
+        const badge = document.getElementById('geminiKeyBadge');
+        if (badge) {
+          badge.innerText = st.configured ? 'Key ✓' : 'Optional';
+          badge.className = st.configured ? 'text-[10px] text-neon font-bold whitespace-nowrap' : 'text-[10px] text-gray-400 whitespace-nowrap';
+        }
+      } catch (e) {}
+    }
+
+    function toggleGeminiKeyRow() {
+      const v = document.getElementById('commentaryVoice').value || '';
+      document.getElementById('geminiKeyRow').classList.toggle('hidden', !v.startsWith('gemini:'));
+    }
+
+    async function saveGeminiKey() {
+      const api_key = document.getElementById('geminiApiKeyInput').value;
+      const res = await fetch('/api/gemini/key', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ api_key })
+      });
+      const data = await res.json();
+      alert(data.message || 'Saved.');
+      await refreshGeminiKeyStatus();
+    }
+
+    document.addEventListener('DOMContentLoaded', () => { refreshCookiesStatus(); refreshGeminiKeyStatus(); });
   </script>
 
   <!-- YouTube Cookies Modal (Fixes Cloud Bot Check) -->

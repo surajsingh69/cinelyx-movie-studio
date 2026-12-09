@@ -1774,6 +1774,21 @@ async def save_youtube_cookies(request: Request):
     return {"configured": True, "message": "YouTube cookies saved! Cloud YouTube extraction is now authenticated."}
 
 
+@app.get("/api/gemini/key/status")
+async def gemini_key_status():
+    return {"configured": bool(audio_studio.get_gemini_api_key())}
+
+
+@app.post("/api/gemini/key")
+async def save_gemini_key(request: Request):
+    body = await request.json()
+    saved = audio_studio.set_gemini_api_key(body.get("api_key") or "")
+    return {
+        "configured": saved,
+        "message": "Gemini API key saved! Gemini 2.5 Studio Voices are now active." if saved else "Gemini API key cleared.",
+    }
+
+
 @app.get("/api/movie-clips/search")
 async def movie_clips_search(q: str = Query(..., min_length=1), lang: str = Query("")):
     """Search YouTube for movie scene clips by movie name and optional language using yt-dlp."""
