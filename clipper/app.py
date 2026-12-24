@@ -2739,6 +2739,7 @@ async def stop_live_stream():
 
 class BotConfigRequest(BaseModel):
     enabled: Optional[bool] = None
+    preferred_language: Optional[str] = None
     post_to_youtube: Optional[bool] = None
     post_to_tiktok: Optional[bool] = None
     yt_privacy: Optional[str] = None
@@ -2760,6 +2761,8 @@ async def get_bot_status():
 async def update_bot_config(req: BotConfigRequest):
     mem = auto_bot.load_memory()
     for field, val in req.dict(exclude_none=True).items():
+        if field == "preferred_language":
+            val = auto_bot.normalize_lang_code(val)
         mem["config"][field] = val
     auto_bot.save_memory(mem)
     return JSONResponse({"status": "saved", "config": mem["config"]})

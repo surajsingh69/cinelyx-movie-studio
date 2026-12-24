@@ -87,7 +87,10 @@
           <div class="sub">Self-learning daily movie clipper &amp; poster for YouTube Shorts &amp; TikTok</div>
         </div>
       </div>
-      <div class="pill" id="phasePill">Loading brain...</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <div class="pill" id="langPill">Language: EN</div>
+        <div class="pill" id="phasePill">Loading brain...</div>
+      </div>
     </header>
 
     <div class="grid">
@@ -147,8 +150,11 @@
       }
 
       const st = mem.stats || {};
+      const cfg = mem.config || {};
       const posts = mem.posts || [];
       const measured = posts.filter(p => p.has_metrics).length;
+
+      document.getElementById("langPill").textContent = `Language: ${String(cfg.preferred_language || "en").toUpperCase()}`;
 
       document.getElementById("stPosts").textContent = fmtNum(st.total_posts || posts.length);
       document.getElementById("stViews").textContent = fmtNum(st.total_views || 0);

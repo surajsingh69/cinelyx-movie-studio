@@ -89,8 +89,117 @@ DURATION_BUCKETS = {
 
 ASPECT_MODES = ["9:16_blur", "9:16_crop"]
 
+# Supported viewer preferred languages (code -> metadata for search, TMDB, TTS & copy)
+LANGUAGE_PROFILES = {
+    "en": {
+        "name": "English",
+        "tmdb_lang": "en-US",
+        "search_hint": "best scene movie clip HD",
+        "dub_hint": "intense scene clip",
+        "voice": "en-US-ChristopherNeural",
+    },
+    "hi": {
+        "name": "Hindi",
+        "tmdb_lang": "hi-IN",
+        "search_hint": "Hindi dubbed best scene movie clip",
+        "dub_hint": "Hindi movie scene",
+        "voice": "hi-IN-MadhurNeural",
+    },
+    "ne": {
+        "name": "Nepali",
+        "tmdb_lang": "ne-NP",
+        "search_hint": "Nepali movie best scene clip",
+        "dub_hint": "Nepali dubbed scene",
+        "voice": "ne-NP-SagarNeural",
+    },
+    "es": {
+        "name": "Spanish",
+        "tmdb_lang": "es-ES",
+        "search_hint": "escena en español pelicula clip",
+        "dub_hint": "mejor escena doblada español",
+        "voice": "es-ES-AlvaroNeural",
+    },
+    "ta": {
+        "name": "Tamil",
+        "tmdb_lang": "ta-IN",
+        "search_hint": "Tamil dubbed best scene movie clip",
+        "dub_hint": "Tamil movie scene",
+        "voice": "ta-IN-ValluvarNeural",
+    },
+    "te": {
+        "name": "Telugu",
+        "tmdb_lang": "te-IN",
+        "search_hint": "Telugu dubbed best scene movie clip",
+        "dub_hint": "Telugu movie scene",
+        "voice": "te-IN-MohanNeural",
+    },
+    "ko": {
+        "name": "Korean",
+        "tmdb_lang": "ko-KR",
+        "search_hint": "Korean movie best scene clip",
+        "dub_hint": "명장면 클립",
+        "voice": "ko-KR-InJoonNeural",
+    },
+    "ja": {
+        "name": "Japanese",
+        "tmdb_lang": "ja-JP",
+        "search_hint": "Japanese dubbed movie best scene",
+        "dub_hint": "映画 名シーン",
+        "voice": "ja-JP-KeitaNeural",
+    },
+    "fr": {
+        "name": "French",
+        "tmdb_lang": "fr-FR",
+        "search_hint": "meilleure scène VF film clip",
+        "dub_hint": "scène film français",
+        "voice": "fr-FR-HenriNeural",
+    },
+    "pt": {
+        "name": "Portuguese",
+        "tmdb_lang": "pt-BR",
+        "search_hint": "melhor cena dublado filme clip",
+        "dub_hint": "cena filme dublado",
+        "voice": "pt-BR-AntonioNeural",
+    },
+    "ar": {
+        "name": "Arabic",
+        "tmdb_lang": "ar-SA",
+        "search_hint": "Arabic dubbed movie scene clip",
+        "dub_hint": "مشهد فيلم مترجم",
+        "voice": "ar-SA-HamedNeural",
+    },
+    "de": {
+        "name": "German",
+        "tmdb_lang": "de-DE",
+        "search_hint": "beste Szene Deutsch Film Clip",
+        "dub_hint": "Film Szene Deutsch",
+        "voice": "de-DE-ConradNeural",
+    },
+    "id": {
+        "name": "Indonesian",
+        "tmdb_lang": "id-ID",
+        "search_hint": "adegan terbaik film clip Indonesia",
+        "dub_hint": "potongan film subtitle Indonesia",
+        "voice": "id-ID-ArdiNeural",
+    },
+    "ru": {
+        "name": "Russian",
+        "tmdb_lang": "ru-RU",
+        "search_hint": "лучшая сцена фильм клип",
+        "dub_hint": "сцена из фильма на русском",
+        "voice": "ru-RU-DmitryNeural",
+    },
+}
+
+
+def normalize_lang_code(code: str) -> str:
+    c = (code or "en").strip().lower().split("-")[0]
+    return c if c in LANGUAGE_PROFILES else "en"
+
+
 DEFAULT_CONFIG = {
     "enabled": True,
+    "preferred_language": normalize_lang_code(os.environ.get("BOT_LANGUAGE", "en")),
     "posts_per_run": 1,
     "post_to_youtube": True,
     "post_to_tiktok": True,
@@ -168,8 +277,9 @@ def load_memory() -> dict:
                 mem["insights"] = list(saved.get("insights") or [])
         except Exception:
             pass
-    # Allow env vars to override publish settings in headless CI runs
+    # Allow env vars to override publish & language settings in headless CI runs
     for env_key, cfg_key in (
+        ("BOT_LANGUAGE", "preferred_language"),
         ("BOT_YT_PRIVACY", "yt_privacy"),
         ("BOT_TIKTOK_MODE", "tiktok_mode"),
         ("BOT_TIKTOK_PRIVACY", "tiktok_privacy"),
@@ -177,6 +287,7 @@ def load_memory() -> dict:
     ):
         if os.environ.get(env_key):
             mem["config"][cfg_key] = os.environ[env_key].strip()
+    mem["config"]["preferred_language"] = normalize_lang_code(mem["config"].get("preferred_language", "en"))
     return mem
 
 
@@ -392,7 +503,13 @@ def choose_strategy(mem: dict) -> dict:
     eps_min = float(cfg.get("epsilon_min", 0.15))
     epsilon = max(eps_min, eps_start - measured * 0.01)
 
-    strategy: dict = {"post_hour_utc": datetime.datetime.now(datetime.timezone.utc).hour, "epsilon": round(epsilon, 3)}
+    lang_code = normalize_lang_code(mem["config"].get("preferred_language", "en"))
+    strategy: dict = {
+        "post_hour_utc": datetime.datetime.now(datetime.timezone.utc).hour,
+        "epsilon": round(epsilon, 3),
+        "language": lang_code,
+        "language_name": LANGUAGE_PROFILES[lang_code]["name"],
+    }
     modes = {}
     for dim, candidates in DIMENSIONS.items():
         choice, mode = _pick_bandit_arm(mem["bandits"].get(dim, {}), candidates, epsilon)
@@ -469,16 +586,19 @@ def pick_movie(strategy: dict, posted_tmdb_ids: List[int]) -> Optional[dict]:
     return None
 
 
-def find_best_youtube_clip(movie: dict, posted_yt_ids: List[str], get_ydl_opts_fn) -> Optional[dict]:
-    """Find a high-view movie scene clip on YouTube using yt-dlp."""
+def find_best_youtube_clip(movie: dict, posted_yt_ids: List[str], get_ydl_opts_fn, lang_code: str = "en") -> Optional[dict]:
+    """Find a high-view movie scene clip on YouTube matching the viewer's preferred language."""
     import yt_dlp
 
     title = movie["title"]
     year = movie.get("year", "")
     posted_set = set(posted_yt_ids)
+    profile = LANGUAGE_PROFILES.get(normalize_lang_code(lang_code), LANGUAGE_PROFILES["en"])
+
     queries = [
+        f"{title} {year} {profile['search_hint']}".strip(),
+        f"{title} {profile['dub_hint']}".strip(),
         f"{title} {year} best scene movie clip HD".strip(),
-        f"{title} intense scene clip",
         f"{title} official trailer",
     ]
     opts = get_ydl_opts_fn({"extract_flat": True, "skip_download": True})
@@ -517,39 +637,65 @@ def find_best_youtube_clip(movie: dict, posted_yt_ids: List[str], get_ydl_opts_f
 # =================== STEP 4: COPYWRITING (HOOK / TITLE / TAGS) ===================
 
 def build_viral_copy(movie: dict, strategy: dict) -> dict:
-    """Generate hook text, Short title, description, and hashtags."""
+    """Generate hook text, Short title, description, and hashtags in the viewer's preferred language."""
     title = movie["title"]
     year = movie.get("year", "")
     genre = strategy.get("genre", "Movie")
     hook_style = strategy.get("hook_style", "curiosity_gap")
+    lang_code = normalize_lang_code(strategy.get("language", "en"))
+    lang_name = LANGUAGE_PROFILES[lang_code]["name"]
 
-    templates = {
-        "curiosity_gap": f"Nobody noticed this moment in {title}...",
-        "bold_claim": f"The greatest {genre.lower()} scene in {title} 🔥",
-        "emotional_peak": f"This {title} scene hits different 🎬",
-        "question": f"Would you survive this scene in {title}?",
-        "tension_countdown": f"WAIT FOR THE END — {title} 😱",
+    native_templates = {
+        "en": {
+            "curiosity_gap": f"Nobody noticed this moment in {title}...",
+            "bold_claim": f"The greatest {genre.lower()} scene in {title} 🔥",
+            "emotional_peak": f"This {title} scene hits different 🎬",
+            "question": f"Would you survive this scene in {title}?",
+            "tension_countdown": f"WAIT FOR THE END — {title} 😱",
+        },
+        "hi": {
+            "curiosity_gap": f"{title} का यह सीन किसी ने नहीं देखा...",
+            "bold_claim": f"{title} का सबसे धमाकेदार {genre} सीन 🔥",
+            "emotional_peak": f"{title} का यह सीन दिल छू लेगा 🎬",
+            "question": f"क्या आप {title} के इस सीन में बच पाते?",
+            "tension_countdown": f"अंत तक जरूर देखो — {title} 😱",
+        },
+        "ne": {
+            "curiosity_gap": f"{title} को यो दृश्य कसैले याद गरेनन्...",
+            "bold_claim": f"{title} को सबैभन्दा दमदार सीन 🔥",
+            "emotional_peak": f"{title} को यो दृश्यले मन छुन्छ 🎬",
+            "question": f"के तपाईं {title} को यो दृश्यमा बच्नुहुन्थ्यो?",
+            "tension_countdown": f"अन्तिमसम्म हेर्नुहोस् — {title} 😱",
+        },
+        "es": {
+            "curiosity_gap": f"Nadie notó este momento en {title}...",
+            "bold_claim": f"La mejor escena de {title} 🔥",
+            "emotional_peak": f"Esta escena de {title} te pondrá la piel de gallina 🎬",
+            "question": f"¿Sobrevivirías a esta escena en {title}?",
+            "tension_countdown": f"ESPERA HASTA EL FINAL — {title} 😱",
+        },
     }
+    templates = native_templates.get(lang_code, native_templates["en"])
     hook = templates.get(hook_style, templates["curiosity_gap"])
     yt_title = f"{hook} #shorts #movies"[:98]
-    tags = f"{title}, movie clip, best scene, {genre.lower()}, film, cinema, shorts, viral, movie edit"
+    tags = f"{title}, {lang_name} movie clip, best scene, {genre.lower()}, film, cinema, shorts, viral, movie edit"
     description = (
         f"{hook}\n\n"
         f"Movie: {title}{f' ({year})' if year else ''}\n"
-        f"Genre: {genre}\n"
+        f"Language: {lang_name} | Genre: {genre}\n"
         f"Watch more -> https://cinelyx.blogspot.com\n\n"
-        f"#shorts #movies #{genre.lower().replace('-', '')} #cinema #filmclips"
+        f"#shorts #movies #{genre.lower().replace('-', '')} #{lang_name.lower()} #cinema"
     )
 
     gemini_key = os.environ.get("GEMINI_API_KEY", "").strip()
     if gemini_key:
         try:
             prompt = (
-                "Write viral YouTube Shorts & TikTok metadata for a movie scene clip. "
-                "Return ONLY valid JSON with keys: hook (max 7 words, punchy uppercase), "
+                f"Write viral YouTube Shorts & TikTok metadata for a movie scene clip strictly in {lang_name}. "
+                "Return ONLY valid JSON with keys: hook (max 7 words, punchy), "
                 "title (max 80 chars, include #shorts), description (2 short lines + 5 hashtags), "
                 "tags (comma-separated keywords).\n"
-                f"Movie: {title} ({year}) | Genre: {genre} | Hook style: {hook_style} | Plot: {movie.get('overview', '')}"
+                f"Language: {lang_name} | Movie: {title} ({year}) | Genre: {genre} | Hook style: {hook_style} | Plot: {movie.get('overview', '')}"
             )
             url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key={gemini_key}"
             req = urllib.request.Request(
@@ -614,7 +760,8 @@ def run_bot_cycle(dry_run: bool = False, learn_only: bool = False) -> dict:
         if not movie:
             raise RuntimeError("Could not find an unposted movie on TMDB.")
 
-        clip_meta = find_best_youtube_clip(movie, mem["posted_yt_source_ids"], clipper_app.get_ydl_base_opts)
+        lang_code = strategy.get("language", "en")
+        clip_meta = find_best_youtube_clip(movie, mem["posted_yt_source_ids"], clipper_app.get_ydl_base_opts, lang_code=lang_code)
         if not clip_meta:
             raise RuntimeError(f"Could not find a suitable YouTube clip for '{movie['title']}'.")
 
@@ -684,6 +831,7 @@ def run_bot_cycle(dry_run: bool = False, learn_only: bool = False) -> dict:
             cta_text=cfg.get("cta_text", "Watch full movie -> cinelyx.blogspot.com"),
             burn_captions=bool(cfg.get("burn_captions", True)),
             enable_commentary=bool(cfg.get("enable_commentary", False)),
+            commentary_voice=LANGUAGE_PROFILES.get(lang_code, LANGUAGE_PROFILES["en"])["voice"],
             add_sfx=bool(cfg.get("add_sfx", True)),
             pro_audio_norm=bool(cfg.get("pro_audio_norm", True)),
             auto_upload_youtube=False,
@@ -810,6 +958,10 @@ def get_bot_dashboard() -> dict:
     return {
         "runtime": dict(BOT_RUNTIME),
         "config": mem["config"],
+        "languages": [
+            {"code": code, "name": prof["name"], "voice": prof["voice"]}
+            for code, prof in LANGUAGE_PROFILES.items()
+        ],
         "stats": mem["stats"],
         "leaderboard": leaderboard,
         "recent_posts": list(reversed(mem.get("posts", [])[-15:])),

@@ -6,6 +6,27 @@ on:
     - cron: '0 14 * * *'
   workflow_dispatch:
     inputs:
+      language:
+        description: 'Viewer preferred language (en, hi, ne, es, ta, te, ko, ja, fr, pt, ar, de, id, ru)'
+        required: false
+        default: ''
+        type: choice
+        options:
+          - ''
+          - 'en'
+          - 'hi'
+          - 'ne'
+          - 'es'
+          - 'ta'
+          - 'te'
+          - 'ko'
+          - 'ja'
+          - 'fr'
+          - 'pt'
+          - 'ar'
+          - 'de'
+          - 'id'
+          - 'ru'
       dry_run:
         description: 'Dry run only (learn + pick movie without rendering/posting)'
         required: false
@@ -57,6 +78,7 @@ jobs:
           TIKTOK_CLIENT_SECRET: ${{ secrets.TIKTOK_CLIENT_SECRET }}
           TIKTOK_REFRESH_TOKEN: ${{ secrets.TIKTOK_REFRESH_TOKEN }}
           SOCIAL_CONFIG_JSON: ${{ secrets.SOCIAL_CONFIG_JSON }}
+          BOT_LANGUAGE: ${{ inputs.language || vars.BOT_LANGUAGE || 'en' }}
           BOT_YT_PRIVACY: ${{ vars.BOT_YT_PRIVACY || 'public' }}
           BOT_TIKTOK_MODE: ${{ vars.BOT_TIKTOK_MODE || 'direct' }}
           BOT_TIKTOK_PRIVACY: ${{ vars.BOT_TIKTOK_PRIVACY || 'PUBLIC_TO_EVERYONE' }}
