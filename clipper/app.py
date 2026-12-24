@@ -21,6 +21,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 import audio_studio
+import auto_bot
 import social_upload
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -2732,6 +2733,48 @@ async def stop_live_stream():
     LIVE_STREAM["status"] = "stopped"
     _stop_live_stream_proc()
     return await get_stream_status()
+
+
+# =================== AUTONOMOUS SELF-LEARNING BOT API ===================
+
+class BotConfigRequest(BaseModel):
+    enabled: Optional[bool] = None
+    post_to_youtube: Optional[bool] = None
+    post_to_tiktok: Optional[bool] = None
+    yt_privacy: Optional[str] = None
+    tiktok_mode: Optional[str] = None
+    tiktok_privacy: Optional[str] = None
+    cta_text: Optional[str] = None
+    burn_captions: Optional[bool] = None
+    enable_commentary: Optional[bool] = None
+    add_sfx: Optional[bool] = None
+    pro_audio_norm: Optional[bool] = None
+
+
+@app.get("/api/bot/status")
+async def get_bot_status():
+    return JSONResponse(auto_bot.get_bot_dashboard())
+
+
+@app.post("/api/bot/config")
+async def update_bot_config(req: BotConfigRequest):
+    mem = auto_bot.load_memory()
+    for field, val in req.dict(exclude_none=True).items():
+        mem["config"][field] = val
+    auto_bot.save_memory(mem)
+    return JSONResponse({"status": "saved", "config": mem["config"]})
+
+
+@app.post("/api/bot/run")
+async def trigger_bot_run(dry_run: bool = False, learn_only: bool = False):
+    if auto_bot.BOT_RUNTIME.get("running"):
+        return JSONResponse({"status": "busy", "message": "Bot cycle already running."}, status_code=409)
+    threading.Thread(
+        target=auto_bot.run_bot_cycle,
+        kwargs={"dry_run": dry_run, "learn_only": learn_only},
+        daemon=True,
+    ).start()
+    return JSONResponse({"status": "started", "dry_run": dry_run, "learn_only": learn_only})
 
 
 if __name__ == "__main__":

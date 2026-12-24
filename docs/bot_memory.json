@@ -1,0 +1,224 @@
+{
+  "version": 1,
+  "config": {
+    "enabled": true,
+    "posts_per_run": 1,
+    "post_to_youtube": true,
+    "post_to_tiktok": true,
+    "yt_privacy": "public",
+    "tiktok_mode": "direct",
+    "tiktok_privacy": "PUBLIC_TO_EVERYONE",
+    "cta_text": "Watch full movie -> cinelyx.blogspot.com",
+    "burn_captions": true,
+    "enable_commentary": false,
+    "add_sfx": true,
+    "pro_audio_norm": true,
+    "epsilon_min": 0.15,
+    "epsilon_start": 0.35
+  },
+  "stats": {
+    "total_runs": 0,
+    "total_posts": 0,
+    "total_views": 0,
+    "total_likes": 0,
+    "total_comments": 0,
+    "last_run_at": "",
+    "last_learn_at": "2026-12-24T11:56:37+00:00"
+  },
+  "bandits": {
+    "genre": {
+      "Action": {
+        "count": 0,
+        "total_score": 0.0,
+        "avg_score": 0.0,
+        "ema_score": 0.0,
+        "best_views": 0
+      },
+      "Thriller": {
+        "count": 0,
+        "total_score": 0.0,
+        "avg_score": 0.0,
+        "ema_score": 0.0,
+        "best_views": 0
+      },
+      "Sci-Fi": {
+        "count": 0,
+        "total_score": 0.0,
+        "avg_score": 0.0,
+        "ema_score": 0.0,
+        "best_views": 0
+      },
+      "Horror": {
+        "count": 0,
+        "total_score": 0.0,
+        "avg_score": 0.0,
+        "ema_score": 0.0,
+        "best_views": 0
+      },
+      "Crime": {
+        "count": 0,
+        "total_score": 0.0,
+        "avg_score": 0.0,
+        "ema_score": 0.0,
+        "best_views": 0
+      },
+      "Comedy": {
+        "count": 0,
+        "total_score": 0.0,
+        "avg_score": 0.0,
+        "ema_score": 0.0,
+        "best_views": 0
+      },
+      "Drama": {
+        "count": 0,
+        "total_score": 0.0,
+        "avg_score": 0.0,
+        "ema_score": 0.0,
+        "best_views": 0
+      },
+      "Mystery": {
+        "count": 0,
+        "total_score": 0.0,
+        "avg_score": 0.0,
+        "ema_score": 0.0,
+        "best_views": 0
+      },
+      "Fantasy": {
+        "count": 0,
+        "total_score": 0.0,
+        "avg_score": 0.0,
+        "ema_score": 0.0,
+        "best_views": 0
+      }
+    },
+    "source_bucket": {
+      "trending_day": {
+        "count": 0,
+        "total_score": 0.0,
+        "avg_score": 0.0,
+        "ema_score": 0.0,
+        "best_views": 0
+      },
+      "trending_week": {
+        "count": 0,
+        "total_score": 0.0,
+        "avg_score": 0.0,
+        "ema_score": 0.0,
+        "best_views": 0
+      },
+      "popular": {
+        "count": 0,
+        "total_score": 0.0,
+        "avg_score": 0.0,
+        "ema_score": 0.0,
+        "best_views": 0
+      },
+      "top_rated": {
+        "count": 0,
+        "total_score": 0.0,
+        "avg_score": 0.0,
+        "ema_score": 0.0,
+        "best_views": 0
+      },
+      "now_playing": {
+        "count": 0,
+        "total_score": 0.0,
+        "avg_score": 0.0,
+        "ema_score": 0.0,
+        "best_views": 0
+      }
+    },
+    "hook_style": {
+      "curiosity_gap": {
+        "count": 0,
+        "total_score": 0.0,
+        "avg_score": 0.0,
+        "ema_score": 0.0,
+        "best_views": 0
+      },
+      "bold_claim": {
+        "count": 0,
+        "total_score": 0.0,
+        "avg_score": 0.0,
+        "ema_score": 0.0,
+        "best_views": 0
+      },
+      "emotional_peak": {
+        "count": 0,
+        "total_score": 0.0,
+        "avg_score": 0.0,
+        "ema_score": 0.0,
+        "best_views": 0
+      },
+      "question": {
+        "count": 0,
+        "total_score": 0.0,
+        "avg_score": 0.0,
+        "ema_score": 0.0,
+        "best_views": 0
+      },
+      "tension_countdown": {
+        "count": 0,
+        "total_score": 0.0,
+        "avg_score": 0.0,
+        "ema_score": 0.0,
+        "best_views": 0
+      }
+    },
+    "duration_bucket": {
+      "25-35s": {
+        "count": 0,
+        "total_score": 0.0,
+        "avg_score": 0.0,
+        "ema_score": 0.0,
+        "best_views": 0
+      },
+      "35-48s": {
+        "count": 0,
+        "total_score": 0.0,
+        "avg_score": 0.0,
+        "ema_score": 0.0,
+        "best_views": 0
+      },
+      "48-60s": {
+        "count": 0,
+        "total_score": 0.0,
+        "avg_score": 0.0,
+        "ema_score": 0.0,
+        "best_views": 0
+      }
+    },
+    "aspect_mode": {
+      "9:16_blur": {
+        "count": 0,
+        "total_score": 0.0,
+        "avg_score": 0.0,
+        "ema_score": 0.0,
+        "best_views": 0
+      },
+      "9:16_crop": {
+        "count": 0,
+        "total_score": 0.0,
+        "avg_score": 0.0,
+        "ema_score": 0.0,
+        "best_views": 0
+      }
+    }
+  },
+  "hour_bandit": {},
+  "posted_tmdb_ids": [],
+  "posted_yt_source_ids": [],
+  "posts": [],
+  "insights": [
+    {
+      "at": "2026-12-24T11:56:32+00:00",
+      "measured_posts": 0,
+      "text": "Warm-up phase: no measured YouTube/TikTok stats yet. Exploring diverse genres, hooks, and durations to build a baseline."
+    },
+    {
+      "at": "2026-12-24T11:56:37+00:00",
+      "measured_posts": 0,
+      "text": "Warm-up phase: no measured YouTube/TikTok stats yet. Exploring diverse genres, hooks, and durations to build a baseline."
+    }
+  ]
+}

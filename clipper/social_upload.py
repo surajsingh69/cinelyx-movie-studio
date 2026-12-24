@@ -24,17 +24,27 @@ YOUTUBE_SCOPES = [
 
 
 def _default_config() -> dict:
+    yt_refresh = os.environ.get("YOUTUBE_REFRESH_TOKEN", "").strip()
+    tt_refresh = os.environ.get("TIKTOK_REFRESH_TOKEN", "").strip()
     return {
         "youtube": {
             "client_id": os.environ.get("GOOGLE_CLIENT_ID", ""),
             "client_secret": os.environ.get("GOOGLE_CLIENT_SECRET", ""),
-            "tokens": None,
+            "tokens": (
+                {"refresh_token": yt_refresh, "access_token": "", "expires_at": 0}
+                if yt_refresh
+                else None
+            ),
             "channel_title": "",
         },
         "tiktok": {
             "client_key": os.environ.get("TIKTOK_CLIENT_KEY", ""),
             "client_secret": os.environ.get("TIKTOK_CLIENT_SECRET", ""),
-            "tokens": None,
+            "tokens": (
+                {"refresh_token": tt_refresh, "access_token": "", "expires_at": 0}
+                if tt_refresh
+                else None
+            ),
             "display_name": "",
             "scopes": [],
         },
@@ -43,6 +53,17 @@ def _default_config() -> dict:
 
 def load_social_config() -> dict:
     cfg = _default_config()
+    env_json = os.environ.get("SOCIAL_CONFIG_JSON", "").strip()
+    if env_json:
+        try:
+            saved = json.loads(env_json)
+            for plat in ("youtube", "tiktok"):
+                if plat in saved and isinstance(saved[plat], dict):
+                    for k, v in saved[plat].items():
+                        if v is not None and v != "":
+                            cfg[plat][k] = v
+        except Exception:
+            pass
     if CONFIG_FILE.exists():
         try:
             saved = json.loads(CONFIG_FILE.read_text(encoding="utf-8"))
@@ -182,10 +203,10 @@ def _get_valid_youtube_token() -> str:
     cfg = load_social_config()
     yt = cfg["youtube"]
     tokens = yt.get("tokens")
-    if not tokens or not tokens.get("access_token"):
+    if not tokens or (not tokens.get("access_token") and not tokens.get("refresh_token")):
         raise ValueError("YouTube account is not connected.")
 
-    if time.time() >= float(tokens.get("expires_at", 0)):
+    if not tokens.get("access_token") or time.time() >= float(tokens.get("expires_at", 0)):
         refresh = tokens.get("refresh_token")
         if not refresh:
             raise ValueError("YouTube token expired. Reconnect YouTube account.")
@@ -354,10 +375,10 @@ def _get_valid_tiktok_token() -> str:
     cfg = load_social_config()
     tt = cfg["tiktok"]
     tokens = tt.get("tokens")
-    if not tokens or not tokens.get("access_token"):
+    if not tokens or (not tokens.get("access_token") and not tokens.get("refresh_token")):
         raise ValueError("TikTok account is not connected.")
 
-    if time.time() >= float(tokens.get("expires_at", 0)):
+    if not tokens.get("access_token") or time.time() >= float(tokens.get("expires_at", 0)):
         refresh = tokens.get("refresh_token")
         if not refresh:
             raise ValueError("TikTok token expired. Reconnect TikTok account.")
@@ -474,3 +495,89 @@ def upload_to_tiktok(
         "status": final_status,
         "mode": mode,
     }
+
+
+# =================== ANALYTICS FOR SELF-LEARNING BOT ===================
+
+def fetch_youtube_video_stats(video_ids: List[str]) -> Dict[str, dict]:
+    """Fetch real views/likes/comments for up to 50 YouTube videos per call."""
+    clean_ids = [vid.strip() for vid in video_ids if vid and vid.strip()]
+    if not clean_ids:
+        return {}
+    try:
+        access_token = _get_valid_youtube_token()
+    except Exception:
+        return {}
+
+    results: Dict[str, dict] = {}
+    for i in range(0, len(clean_ids), 50):
+        batch = clean_ids[i : i + 50]
+        try:
+            resp = requests.get(
+                "https://www.googleapis.com/youtube/v3/videos",
+                params={"part": "statistics", "id": ",".join(batch)},
+                headers={"Authorization": f"Bearer {access_token}"},
+                timeout=15,
+            )
+            data = resp.json()
+            for item in data.get("items", []):
+                vid = item.get("id", "")
+                st = item.get("statistics", {})
+                if vid:
+                    views = int(st.get("viewCount", 0) or 0)
+                    likes = int(st.get("likeCount", 0) or 0)
+                    comments = int(st.get("commentCount", 0) or 0)
+                    results[vid] = {
+                        "views": views,
+                        "likes": likes,
+                        "comments": comments,
+                        "engagement_rate": round(((likes + comments * 2) / max(views, 1)) * 100, 2),
+                    }
+        except Exception:
+            continue
+    return results
+
+
+def fetch_tiktok_video_stats(video_ids: List[str]) -> Dict[str, dict]:
+    """Fetch TikTok stats when the connected token has video.list scope."""
+    clean_ids = [vid.strip() for vid in video_ids if vid and vid.strip()]
+    if not clean_ids:
+        return {}
+    try:
+        access_token = _get_valid_tiktok_token()
+    except Exception:
+        return {}
+
+    results: Dict[str, dict] = {}
+    for i in range(0, len(clean_ids), 20):
+        batch = clean_ids[i : i + 20]
+        try:
+            resp = requests.post(
+                "https://open.tiktokapis.com/v2/video/query/",
+                params={"fields": "id,view_count,like_count,comment_count,share_count"},
+                headers={
+                    "Authorization": f"Bearer {access_token}",
+                    "Content-Type": "application/json",
+                },
+                json={"filters": {"video_ids": batch}},
+                timeout=15,
+            )
+            data = resp.json()
+            for v in data.get("data", {}).get("videos", []) or []:
+                vid = str(v.get("id", ""))
+                if not vid:
+                    continue
+                views = int(v.get("view_count", 0) or 0)
+                likes = int(v.get("like_count", 0) or 0)
+                comments = int(v.get("comment_count", 0) or 0)
+                shares = int(v.get("share_count", 0) or 0)
+                results[vid] = {
+                    "views": views,
+                    "likes": likes,
+                    "comments": comments,
+                    "shares": shares,
+                    "engagement_rate": round(((likes + comments * 2 + shares * 3) / max(views, 1)) * 100, 2),
+                }
+        except Exception:
+            continue
+    return results

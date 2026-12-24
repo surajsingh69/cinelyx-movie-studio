@@ -1,0 +1,12 @@
+{
+  "name": "Cinelyx Viral Clipper Studio",
+  "image": "mcr.microsoft.com/devcontainers/python:3.11",
+  "postCreateCommand": "sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg fonts-liberation fonts-dejavu-core curl unzip && curl -fsSL https://deno.land/install.sh | DENO_INSTALL=/usr/local sh && pip install --no-cache-dir -r clipper/requirements.txt",
+  "forwardPorts": [8000],
+  "portsAttributes": {
+    "8000": {
+      "label": "Cinelyx Studio",
+      "onAutoForward": "openPreview"
+    }
+  }
+}

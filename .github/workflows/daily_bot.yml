@@ -1,0 +1,89 @@
+name: Daily Self-Learning Movie Clip Bot
+
+on:
+  schedule:
+    # Runs once every day at 14:00 UTC (change hour to match your audience peak!)
+    - cron: '0 14 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Dry run only (learn + pick movie without rendering/posting)'
+        required: false
+        default: false
+        type: boolean
+      learn_only:
+        description: 'Only fetch analytics and update bot memory'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+jobs:
+  run-bot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+          cache-dependency-path: clipper/requirements.txt
+
+      - name: Install system tools (FFmpeg, Deno, fonts)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg fonts-liberation fonts-dejavu-core curl unzip ca-certificates
+          curl -fsSL https://deno.land/install.sh | DENO_INSTALL=/usr/local sh
+
+      - name: Install Python dependencies
+        run: pip install --no-cache-dir -r clipper/requirements.txt
+
+      - name: Run Autonomous Self-Learning Clip Bot
+        env:
+          TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          YOUTUBE_COOKIES: ${{ secrets.YOUTUBE_COOKIES }}
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
+          TIKTOK_CLIENT_KEY: ${{ secrets.TIKTOK_CLIENT_KEY }}
+          TIKTOK_CLIENT_SECRET: ${{ secrets.TIKTOK_CLIENT_SECRET }}
+          TIKTOK_REFRESH_TOKEN: ${{ secrets.TIKTOK_REFRESH_TOKEN }}
+          SOCIAL_CONFIG_JSON: ${{ secrets.SOCIAL_CONFIG_JSON }}
+          BOT_YT_PRIVACY: ${{ vars.BOT_YT_PRIVACY || 'public' }}
+          BOT_TIKTOK_MODE: ${{ vars.BOT_TIKTOK_MODE || 'direct' }}
+          BOT_TIKTOK_PRIVACY: ${{ vars.BOT_TIKTOK_PRIVACY || 'PUBLIC_TO_EVERYONE' }}
+          BOT_CTA_TEXT: ${{ vars.BOT_CTA_TEXT || 'Watch full movie -> cinelyx.blogspot.com' }}
+        run: |
+          FLAGS=""
+          if [ "${{ inputs.dry_run }}" = "true" ]; then
+            FLAGS="$FLAGS --dry-run"
+          fi
+          if [ "${{ inputs.learn_only }}" = "true" ]; then
+            FLAGS="$FLAGS --learn-only"
+          fi
+          python clipper/auto_bot.py $FLAGS
+
+      - name: Persist learned bot memory & update live dashboard
+        if: always()
+        run: |
+          if [ -f clipper/bot_memory.json ]; then
+            mkdir -p docs
+            cp clipper/bot_memory.json docs/bot_memory.json
+            git config user.name "cinelyx-bot"
+            git config user.email "cinelyx-bot@users.noreply.github.com"
+            git add clipper/bot_memory.json docs/bot_memory.json
+            if ! git diff --cached --quiet; then
+              git commit -m "chore(bot): update learned memory [skip ci]"
+              git push
+            else
+              echo "No memory changes to commit."
+            fi
+          fi
