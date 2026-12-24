@@ -2,7 +2,7 @@
   "version": 1,
   "config": {
     "enabled": true,
-    "preferred_language": "hi",
+    "preferred_language": "en",
     "posts_per_run": 1,
     "post_to_youtube": true,
     "post_to_tiktok": true,
@@ -24,7 +24,7 @@
     "total_likes": 0,
     "total_comments": 0,
     "last_run_at": "",
-    "last_learn_at": "2026-12-24T12:11:53+00:00"
+    "last_learn_at": "2026-12-24T19:44:18+00:00"
   },
   "bandits": {
     "genre": {
@@ -223,6 +223,11 @@
     },
     {
       "at": "2026-12-24T12:11:53+00:00",
+      "measured_posts": 0,
+      "text": "Warm-up phase: no measured YouTube/TikTok stats yet. Exploring diverse genres, hooks, and durations to build a baseline."
+    },
+    {
+      "at": "2026-12-24T19:44:18+00:00",
       "measured_posts": 0,
       "text": "Warm-up phase: no measured YouTube/TikTok stats yet. Exploring diverse genres, hooks, and durations to build a baseline."
     }
