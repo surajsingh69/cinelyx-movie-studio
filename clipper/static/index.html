@@ -30,7 +30,11 @@
         </div>
       </div>
 
-      <div class="flex items-center gap-2">
+      <div class="flex items-center gap-2 flex-wrap">
+        <a href="https://cinelyx.blogspot.com/" target="_blank" rel="noopener"
+           class="bg-neon/15 hover:bg-neon/25 border border-neon/40 text-neon px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition">
+          <i class="fas fa-film"></i> <span>Watch on Cinelyx</span>
+        </a>
         <button onclick="openCookiesModal()" id="cookiesNavBtn" class="bg-[#1a1c24] hover:border-orange-400 border border-gray-700 px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition">
           <i class="fas fa-cookie-bite text-orange-400"></i> <span id="cookiesNavLabel">YT Cookies</span>
         </button>
@@ -1759,6 +1763,19 @@
 
     document.addEventListener('DOMContentLoaded', () => { refreshCookiesStatus(); refreshGeminiKeyStatus(); });
   </script>
+
+  <footer class="border-t border-gray-800 bg-[#0c0d11]/90 py-4 px-4 mt-6">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3 text-xs text-gray-400">
+      <div class="flex items-center gap-2">
+        <i class="fas fa-clapperboard text-neon"></i>
+        <span>Powered by <a href="https://cinelyx.blogspot.com/" target="_blank" rel="noopener" class="text-white font-semibold hover:text-neon transition">Cinelyx</a> — Watch full movies, trailers &amp; updates free.</span>
+      </div>
+      <a href="https://cinelyx.blogspot.com/" target="_blank" rel="noopener"
+         class="bg-neon text-black font-bold px-3.5 py-1.5 rounded-lg hover:opacity-90 transition inline-flex items-center gap-1.5">
+        <i class="fas fa-arrow-up-right-from-square"></i> Visit cinelyx.blogspot.com
+      </a>
+    </div>
+  </footer>
 
   <!-- YouTube Cookies Modal (Fixes Cloud Bot Check) -->
   <div id="cookiesModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">

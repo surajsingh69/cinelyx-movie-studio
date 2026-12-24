@@ -1,5 +1,7 @@
 # Cinelyx Movie & Autonomous Viral Clip Bot Suite 🎬⚡
 
+> **🌐 Official Movie Hub:** Watch full movies, trailers, and daily updates at **[cinelyx.blogspot.com](https://cinelyx.blogspot.com/)**
+
 A **100% free, zero credit card, open-source** content ecosystem featuring:
 - **Autonomous Self-Learning Daily Movie Clip Bot** (GitHub Actions — runs daily with 16 GB RAM even when your PC is off)
 - **Live 24/7 Bot Brain Dashboard** (GitHub Pages — tracks views, likes, winning genres/hooks/lengths, and daily AI insights)
