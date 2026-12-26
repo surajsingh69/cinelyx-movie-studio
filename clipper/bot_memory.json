@@ -24,7 +24,7 @@
     "total_likes": 0,
     "total_comments": 0,
     "last_run_at": "",
-    "last_learn_at": "2026-12-25T19:30:53+00:00"
+    "last_learn_at": "2026-12-26T18:34:16+00:00"
   },
   "bandits": {
     "genre": {
@@ -233,6 +233,11 @@
     },
     {
       "at": "2026-12-25T19:30:53+00:00",
+      "measured_posts": 0,
+      "text": "Warm-up phase: no measured YouTube/TikTok stats yet. Exploring diverse genres, hooks, and durations to build a baseline."
+    },
+    {
+      "at": "2026-12-26T18:34:16+00:00",
       "measured_posts": 0,
       "text": "Warm-up phase: no measured YouTube/TikTok stats yet. Exploring diverse genres, hooks, and durations to build a baseline."
     }
